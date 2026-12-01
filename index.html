@@ -827,13 +827,17 @@ function segDist(p1,q1,p2,q2,out){const d1=tmpA.subVectors(q1,p1),d2=tmpB.subVec
 function scr(k){if(k.spF===frameN)return k.sp;k.spF=frameN;k.spPrev=k.sp;k.sp=k.pts.map(p=>{const v=p.clone().project(camera);v.x*=camera.aspect;return v;});return k.sp}
 function segX(p,q,r,t){const d=(q.x-p.x)*(t.y-r.y)-(q.y-p.y)*(t.x-r.x);if(Math.abs(d)<1e-12)return null;const u=((r.x-p.x)*(t.y-r.y)-(r.y-p.y)*(t.x-r.x))/d,v=((r.x-p.x)*(q.y-p.y)-(r.y-p.y)*(q.x-p.x))/d;return(u>=0&&u<=1&&v>=0&&v<=1)?[u,v]:null}
 function segD(p,q,r,t){const f=(a,b,c)=>{const dx=c.x-b.x,dy=c.y-b.y,L=dx*dx+dy*dy||1e-12;let u=((a.x-b.x)*dx+(a.y-b.y)*dy)/L;u=clamp(u,0,1);return hyp(a.x-b.x-u*dx,a.y-b.y-u*dy)};return Math.min(f(p,r,t),f(q,r,t),f(r,p,q),f(t,p,q))}
-function crossing2(A,B,out){const a=scr(A),b=scr(B),ap=A.spPrev||a,bp=B.spPrev||b,sa=A===P.kite?3:1,sb=B===P.kite?3:1,tol=14/H*2;
-  for(let i=sa;i<a.length-1;i++){const p=a[i],q=a[i+1];if(p.z>1||q.z>1)continue;for(let j=sb;j<b.length-1;j++){const r=b[j],t=b[j+1];if(r.z>1||t.z>1)continue;
-    let hit=segX(p,q,r,t);
-    // linha passou rápido por cima da outra entre um quadro e outro: testa a área varrida
-    if(!hit&&ap[i]&&bp[j]&&ap[i+1]&&bp[j+1]){if(segX(p,q,bp[j],bp[j+1])||segX(ap[i],ap[i+1],r,t)||segX(p,q,r,bp[j])||segX(p,q,t,bp[j+1])||segX(r,t,p,ap[i])||segX(r,t,q,ap[i+1]))hit=[.5,.5];}
-    if(!hit&&segD(p,q,r,t)<tol)hit=[.5,.5];
-    if(hit){const P1=A.pts[i].clone().lerp(A.pts[i+1],hit[0]),P2=B.pts[j].clone().lerp(B.pts[j+1],hit[1]);out.copy(P1.distanceTo(camera.position)<P2.distanceTo(camera.position)?P1:P2);return 0;}}}
+// corte só quando as linhas ENCOSTAM de verdade no espaço (3D): perto uma da outra, ou passaram uma pela outra entre dois quadros
+function wpts(k){if(k.wpF===frameN)return k.wCur;k.wpF=frameN;k.wPrev=k.wCur;k.wCur=k.pts.map(p=>p.clone());return k.wCur;}
+const _n=new T.Vector3(),_n0=new T.Vector3(),_u=new T.Vector3(),_w=new T.Vector3(),_o=new T.Vector3();
+function crossing2(A,B,out){const a=wpts(A),b=wpts(B),ap=A.wPrev||a,bp=B.wPrev||b,sa=A===P.kite?2:1,sb=B===P.kite?2:1;
+  for(let i=sa;i<a.length-1;i++){const p=a[i],q=a[i+1];for(let j=sb;j<b.length-1;j++){const r=b[j],t=b[j+1];
+    const d=segDist(p,q,r,t,_o);if(d>8)continue;const tol=.9+.004*_o.distanceTo(camera.position);
+    let hit=d<tol;
+    if(!hit&&ap[i+1]&&bp[j+1]){// passou de um lado pro outro da outra linha entre um quadro e outro
+      _u.subVectors(q,p);_w.subVectors(t,r);_n.crossVectors(_u,_w);_u.subVectors(ap[i+1],ap[i]);_w.subVectors(bp[j+1],bp[j]);_n0.crossVectors(_u,_w);
+      if(_n.lengthSq()>1e-6&&_n0.lengthSq()>1e-6){if(_n.dot(_n0)<0)_n0.negate();const s1=_w.subVectors(r,p).dot(_n),s0=_u.subVectors(bp[j],ap[i]).dot(_n0);if(s1*s0<0&&d<4)hit=true;}}
+    if(hit){out.copy(_o);return 0;}}}
   return 9;}
 function crossing(A,B,out){const a=A.pts,b=B.pts;let best=1e9;const o=new T.Vector3();for(let i=2;i<a.length-1;i+=3)for(let j=2;j<b.length-1;j+=3){const d=segDist(a[i],a[Math.min(a.length-1,i+3)],b[j],b[Math.min(b.length-1,j+3)],o);if(d<best){best=d;out.copy(o);}}return best;}
 let relI=0;
@@ -848,8 +852,8 @@ function contacts(dt){
       if(!vis&&!A.relT&&!B.relT){A.relT=B.relT=2;label('relo!',pt,12,'#fff');}
       if(lo.dmg>1){cutKite(lo,win,pt);return;}}}
   const rl=$('relo');if(pc&&G.state==='play'){rl.classList.remove('hidden');const me=P.kite;$('rbMe').style.width=Math.max(0,100-me.dmg*100)+'%';$('rbOp').style.width=Math.max(0,100-pc.opp.dmg*100)+'%';$('reloOpp').textContent=(pc.opp.owner.name||'DELE').toUpperCase();$('reloT').textContent=me.dmg<pc.opp.dmg?'RELO! SUA LINHA TÁ CORTANDO!':'RELO! SUA LINHA TÁ BAMBA, PUXA!';}else rl.classList.add('hidden');
-  for(const A of live)for(const B of live){if(A===B||!B.nodes.length||(B.tailN||B.nodes.length)<8)continue;const a=scr(A);const tn=B.tailN||B.nodes.length;const tp=[];for(let i=2;i<tn;i+=3){const v=(B.tailPts?B.tailPts[i].p:B.nodes[i].p).clone().project(camera);v.x*=camera.aspect;tp.push([v,i]);}
-    let cutAt=-1;for(let i=4;i<a.length-1&&cutAt<0;i++){if(a[i].z>1)continue;for(let j=0;j<tp.length-1;j++){if(tp[j][0].z>1)continue;if(segX(a[i],a[i+1],tp[j][0],tp[j+1][0])||segD(a[i],a[i+1],tp[j][0],tp[j+1][0])<7/H*2){cutAt=tp[j][1];break;}}}
+  for(const A of live)for(const B of live){if(A===B||!B.nodes.length||(B.tailN||B.nodes.length)<8)continue;const a=A.pts;const tn=B.tailN||B.nodes.length;const tp=[];for(let i=2;i<tn;i+=3)tp.push([(B.tailPts?B.tailPts[i].p:B.nodes[i].p),i]);
+    let cutAt=-1;for(let i=2;i<a.length-1&&cutAt<0;i++){for(let j=0;j<tp.length-1;j++){if(segDist(a[i],a[i+1],tp[j][0],tp[j+1][0],_o)<.7+.002*_o.distanceTo(camera.position)){cutAt=tp[j][1];break;}}}
     if(cutAt>3){B.tailN=cutAt;spark(B.nodes[cutAt].p,12,1);sfx('snap');if(A===P.kite||B===P.kite)label(B===P.kite?'CORTARAM SUA RABIOLA!':'CORTOU A RABIOLA!',B.nodes[cutAt].p,14,'#fff');
       if(cutAt<B.nodes.length*.4){B.TL=TAILS.p;}else if(cutAt<B.nodes.length*.7&&B.TL===TAILS.g)B.TL=TAILS.m;}}
   for(const k of live){if(!k.contact)k.dmg=Math.max(0,k.dmg-.5*dt);if(k.relT)k.relT=Math.max(0,k.relT-dt);}
@@ -876,7 +880,7 @@ function snag(k,where){k.state='chao';k.cutT=0;k.lineR.mesh.visible=false;if(k.t
 // ===== replay: grava os últimos segundos das pipas pra mostrar como te cortaram =====
 const REC=[];let LAST_RP=null,RP=null;
 function recFrame(){if(G.state!=='play')return;const ks=[];if(P.kite&&P.kite.state==='fly')ks.push(P.kite);for(const n of npcs)if(n.kite&&n.kite.state==='fly')ks.push(n.kite);
-  REC.push({t:time,ks:ks.map(k=>({k,pos:k.pos.clone(),psi:k.psi,pts:k.pts?k.pts.map(p=>p.clone()):[]}))});while(REC.length&&time-REC[0].t>4.5)REC.shift();}
+  REC.push({t:time,ks:ks.map(k=>({k,pos:k.pos.clone(),psi:k.psi,pts:k.pts?k.pts.map(p=>p.clone()):[]}))});while(REC.length&&time-REC[0].t>3.5)REC.shift();}
 function saveReplay(me,by,pt){const fr=REC.map(f=>({t:f.t,a:f.ks.find(e=>e.k===me),b:f.ks.find(e=>e.k===by)})).filter(f=>f.a&&f.b);if(fr.length<8)return;
   const why=(by.slack||0)<(me.slack||0)?'A linha dele estava <b>mais esticada</b>.':'A pipa dele estava <b>mais rápida</b>.';
   const mk=src=>{const m=src.mesh.clone();m.material=src.mesh.material.clone();if(m.material.map){m.material.map=m.material.map.clone();m.material.map.needsUpdate=true;}m.visible=false;scene.add(m);return m;};
@@ -885,15 +889,18 @@ function saveReplay(me,by,pt){const fr=REC.map(f=>({t:f.t,a:f.ks.find(e=>e.k===m
 function disposeReplay(r){scene.remove(r.ma);scene.remove(r.mb);r.la.remove();r.lb.remove();}
 function startReplay(from){if(!LAST_RP||RP)return;RP={r:LAST_RP,t:0,from,prev:G.state};G.state='replay';show(null);$('btns').classList.add('hidden');$('joy').classList.add('hidden');$('replay').classList.remove('hidden');
   $('rpTxt').innerHTML=`✂ <b>${LAST_RP.name}</b> te cortou! ${LAST_RP.why}`;for(const c of camera.children){c.userData.wasVis=c.visible;c.visible=false;}const r=LAST_RP;r.ma.visible=r.mb.visible=r.la.mesh.visible=r.lb.mesh.visible=true;
+  for(const l of labels)l.d.style.display='none';
+  RP.ring=new T.Mesh(new T.RingGeometry(1.1,1.5,32),new T.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:.85,side:T.DoubleSide,depthTest:false}));RP.ring.position.copy(r.pt);scene.add(RP.ring);
   RP.hid=[];const ks=[P.kite,...npcs.map(n=>n.kite),...voadas];for(const k of ks){if(!k)continue;for(const o of[k.mesh,k.lineR&&k.lineR.mesh,k.tailR&&k.tailR.mesh,k.bows&&k.bows.mesh])if(o&&o.visible){o.visible=false;RP.hid.push(o);}}
   RP.tags=[['VOCÊ','#7fd3ff'],[r.name,'#ffd84d']].map(([t,c])=>{const d=document.createElement('div');d.className='tag';d.style.cssText+=';display:block;font-size:15px;z-index:8;color:'+c;d.textContent=t;document.body.appendChild(d);return d;});}
-function endReplay(){if(!RP)return;const r=RP.r;for(const o of RP.hid||[])o.visible=true;for(const d of RP.tags||[])d.remove();r.ma.visible=r.mb.visible=r.la.mesh.visible=r.lb.mesh.visible=false;for(const c of camera.children)c.visible=c.userData.wasVis!==false;$('replay').classList.add('hidden');G.state=RP.prev;show(RP.from);RP=null;}
-function updReplay(dt){const R=RP.r,fr=R.fr,t0=fr[0].t,t1=fr[fr.length-1].t,dur=t1-t0;RP.t+=dt*.4;const tt=Math.min(t0+RP.t,t1);let i=0;while(i<fr.length-2&&fr[i+1].t<tt)i++;const A=fr[i],B=fr[i+1]||A,u=B.t>A.t?clamp((tt-A.t)/(B.t-A.t),0,1):0;
-  {const pa=A.a.pos.clone().lerp(B.a.pos,u),pb=A.b.pos.clone().lerp(B.b.pos,u),c=pa.clone().add(pb).multiplyScalar(.5).lerp(R.pt,.25);const ab=pb.clone().sub(pa);let pr=V3(-ab.z,0,ab.x);if(pr.lengthSq()<1e-4)pr.set(0,0,1);pr.normalize();if(pr.z<0)pr.negate();
-    const sp=Math.max(pa.distanceTo(pb),pa.distanceTo(R.pt)*1.4,pb.distanceTo(R.pt)*1.4),d=clamp(sp*1.25+10,14,160),ang=Math.sin(RP.t*.35)*.35;pr.applyAxisAngle(V3(0,1,0),ang);
-    camera.position.copy(c).addScaledVector(pr,d).add(V3(0,d*.12,0));camera.lookAt(c);}
+function endReplay(){if(!RP)return;const r=RP.r;if(RP.ring)scene.remove(RP.ring);for(const l of labels)l.d.style.display='';for(const o of RP.hid||[])o.visible=true;for(const d of RP.tags||[])d.remove();r.ma.visible=r.mb.visible=r.la.mesh.visible=r.lb.mesh.visible=false;for(const c of camera.children)c.visible=c.userData.wasVis!==false;$('replay').classList.add('hidden');G.state=RP.prev;show(RP.from);RP=null;}
+function updReplay(dt){const R=RP.r,fr=R.fr,t0=fr[0].t,t1=fr[fr.length-1].t,dur=t1-t0;RP.t+=dt*.45;const tt=Math.min(t0+RP.t,t1);let i=0;while(i<fr.length-2&&fr[i+1].t<tt)i++;const A=fr[i],B=fr[i+1]||A,u=B.t>A.t?clamp((tt-A.t)/(B.t-A.t),0,1):0;
+  {const c=R.pt;if(!R.nrm){const L=fr[fr.length-1];const dirAt=pts=>{let bi=0,bd=1e9;for(let k=0;k<pts.length-1;k++){const ab=pts[k+1].clone().sub(pts[k]),tt2=clamp(c.clone().sub(pts[k]).dot(ab)/(ab.lengthSq()||1),0,1),d=pts[k].clone().addScaledVector(ab,tt2).distanceTo(c);if(d<bd){bd=d;bi=k;}}return pts[bi+1].clone().sub(pts[bi]).normalize();};
+      const da=dirAt(L.a.pts),db=dirAt(L.b.pts);R.nrm=da.clone().cross(db);if(R.nrm.lengthSq()<1e-4)R.nrm=V3(-da.z,0,da.x);R.nrm.normalize();const toP=V3(P.pos.x-c.x,0,P.pos.z-c.z);if(R.nrm.dot(toP)<0)R.nrm.negate();if(Math.abs(R.nrm.y)>.55){R.nrm.y*=.35;if(toP.lengthSq()>1)R.nrm.add(toP.normalize().multiplyScalar(.5));R.nrm.normalize();}}
+    const d=Math.min(60,16+RP.t*4),ang=Math.sin(RP.t*.3)*.35;const pr=R.nrm.clone().applyAxisAngle(V3(0,1,0),ang);camera.position.copy(c).addScaledVector(pr,d).add(V3(0,3,0));camera.lookAt(c);}
   for(const[e0,e1,m,ln,sc]of[[A.a,B.a,R.ma,R.la,R.sa],[A.b,B.b,R.mb,R.lb,R.sb]]){const p=e0.pos.clone().lerp(e1.pos,u);m.position.copy(p);m.lookAt(camera.position);m.rotateZ(e0.psi+wrapA(e1.psi-e0.psi)*u);m.scale.setScalar(sc*2.6);
-    const pts=e0.pts.map((q,j)=>q.clone().lerp(e1.pts[j]||q,u));if(pts.length)ln.update(pts,(j,q,d)=>Math.max(.04,d*.005));}
+    const pts=e0.pts.map((q,j)=>q.clone().lerp(e1.pts[j]||q,u));if(pts.length)ln.update(pts,(j,q,d)=>Math.max(.07,d*.006));}
+  if(RP.ring){RP.ring.lookAt(camera.position);RP.ring.scale.setScalar(1+Math.sin(RP.t*6)*.15);}
   RP.tags.forEach((el,ix)=>{const m=ix?R.mb:R.ma;const s2=m.position.clone().add(V3(0,2.5,0)).project(camera);el.style.display=s2.z<1?'block':'none';el.style.transform=`translate(-50%,-100%) translate(${(s2.x+1)/2*W}px,${(1-s2.y)/2*H}px)`;});
   if(tt>=t1){if(!RP.boom){RP.boom=1;spark(R.pt,80,3);sfx('snap');labelScreen('✂ CORTOU AQUI!',30,'#ff5252');}if(RP.t>dur+2.2)endReplay();}}
 function cutKite(k,by,pt){
