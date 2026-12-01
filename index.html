@@ -44,6 +44,12 @@ h1{margin:0;font-size:clamp(24px,8vh,58px);font-weight:900;line-height:1;color:#
 #rot{background:#111;z-index:20;gap:16px;display:none}
 
 .lbl{position:fixed;left:0;top:0;z-index:3;pointer-events:none;font-weight:900;font-style:italic;color:#fff;white-space:nowrap;-webkit-text-stroke:1.5px #000;text-shadow:0 3px 0 #000;transform-origin:center}
+#replay{position:fixed;inset:0;z-index:7;pointer-events:none;box-shadow:inset 0 0 0 6px rgba(255,60,60,.6),inset 0 0 120px rgba(0,0,0,.55)}#replay.hidden{display:none}
+#replay .rpTop{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(16px,5vh,28px);color:#fff;letter-spacing:.08em;text-shadow:0 2px 6px #000;display:flex;align-items:center;gap:10px}
+#replay .rec{width:14px;height:14px;border-radius:50%;background:#ff3b3b;box-shadow:0 0 10px #f33;animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
+#replay .rpBot{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-weight:800;font-size:clamp(13px,3.6vh,19px);padding:.55em 1.1em;border-radius:14px;text-align:center;max-width:86vw}
+#replay .rpBot b{color:#ffd84d}#replay #rpSkip{position:absolute;right:14px;bottom:14px;pointer-events:auto;font-size:14px;padding:.5em 1em}
+.rpBtn{display:none}
 #combo{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:5;display:flex;gap:6px;align-items:center;pointer-events:none;opacity:0;transition:opacity .25s}
 #combo.on{opacity:1}#combo .c{width:clamp(26px,7vh,40px);height:clamp(26px,7vh,40px);border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:clamp(13px,3.8vh,20px);color:#fff;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.35)}
 #combo .c.f{background:radial-gradient(#ffe36b,#ff8a00);color:#3a1600;border-color:#fff;animation:pop .35s}#combo .bar{position:absolute;left:0;bottom:-8px;height:4px;border-radius:2px;background:#ffd84d}
@@ -100,13 +106,14 @@ h1{margin:0;font-size:clamp(24px,8vh,58px);font-weight:900;line-height:1;color:#
 <div id="lost" class="ov hidden">
   <div class="big" id="lostMsg">TE CORTARAM!</div>
   <div class="sub" id="lostSub"></div>
-  <button class="btn" id="again">BOTAR OUTRA NO ALTO 🪁</button>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><button class="btn" id="again">BOTAR OUTRA NO ALTO 🪁</button><button class="btn sec rpBtn" id="rpLost">🔁 VER REPLAY</button></div>
 </div>
 <div id="over" class="ov hidden">
   <div class="big">ACABOU AS PIPAS!</div>
   <div class="sub" id="overSub"></div>
-  <div style="display:flex;gap:14px"><button class="btn" id="restart">JOGAR DE NOVO</button><button class="btn sec" id="toMenu">MENU</button></div>
+  <div style="display:flex;gap:14px"><button class="btn" id="restart">JOGAR DE NOVO</button><button class="btn sec" id="toMenu">MENU</button><button class="btn sec rpBtn" id="rpOver">🔁 VER REPLAY</button></div>
 </div>
+<div id="replay" class="hidden"><div class="rpTop"><span class="rec"></span> REPLAY</div><div class="rpBot" id="rpTxt"></div><button class="btn sec" id="rpSkip">PULAR ⏭</button></div>
 <div id="rot" class="ov"><div style="font-size:60px">📱↻</div><b>Gire o celular pra jogar na horizontal</b></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -736,7 +743,7 @@ function setupNPCs(){
   // uma pessoa na laje se o jogador não estiver lá
 }
 function setupDogs(){for(const d of dogs)scene.remove(d.g);dogs=[];for(let i=0;i<4;i++)dogs.push(makeDog());}
-function newPlayerKite(){
+function newPlayerKite(){if($('rpLost'))$('rpLost').style.display=$('rpOver').style.display='none';
   if(P.kite)disposeKite(P.kite);
   P.kite=makeKite({line:'#ffffff',size:CFG.size,tail:CFG.tail,cab:CFG.cab,type:CFG.model,r:2,ph:.3,state:'hand'});P.kite.maxR=260;P.kite.owner=P;
 }
@@ -866,11 +873,34 @@ function snag(k,where){k.state='chao';k.cutT=0;k.lineR.mesh.visible=false;if(k.t
   if(k===P.kite){for(const c of voadas)if(c.state==='presa'){c.state='voada';c.lineR.mesh.visible=true;}k.mine=true;P.kite=null;G.stash--;updHud();labelScreen('AGARROU '+where+'!',34,'#ff5252');sfx('lose');vib(120);G.state='lost';
     setTimeout(()=>{if(G.state!=='lost')return;if(G.stash<=0){$('overSub').textContent=`Cortou ${G.score} • Aparou ${G.ap}`;show('over');G.state='over';}else{$('lostMsg').textContent='AGARROU '+where+'!';$('lostSub').textContent=`Pipa baixa demais. Você ainda tem ${G.stash}.`;show('lost');}},1300);}
   else{const n=k.owner;n.kite=null;n.wait=rnd(4,8);label(n.name+': agarrou '+where.toLowerCase()+'!',k.pos,12,'#fff');}}
+// ===== replay: grava os últimos segundos das pipas pra mostrar como te cortaram =====
+const REC=[];let LAST_RP=null,RP=null;
+function recFrame(){if(G.state!=='play')return;const ks=[];if(P.kite&&P.kite.state==='fly')ks.push(P.kite);for(const n of npcs)if(n.kite&&n.kite.state==='fly')ks.push(n.kite);
+  REC.push({t:time,ks:ks.map(k=>({k,pos:k.pos.clone(),psi:k.psi,pts:k.pts?k.pts.map(p=>p.clone()):[]}))});while(REC.length&&time-REC[0].t>4.5)REC.shift();}
+function saveReplay(me,by,pt){const fr=REC.map(f=>({t:f.t,a:f.ks.find(e=>e.k===me),b:f.ks.find(e=>e.k===by)})).filter(f=>f.a&&f.b);if(fr.length<8)return;
+  const why=(by.slack||0)<(me.slack||0)?'A linha dele estava <b>mais esticada</b>.':'A pipa dele estava <b>mais rápida</b>.';
+  const mk=src=>{const m=src.mesh.clone();m.material=src.mesh.material.clone();if(m.material.map){m.material.map=m.material.map.clone();m.material.map.needsUpdate=true;}m.visible=false;scene.add(m);return m;};
+  if(LAST_RP)disposeReplay(LAST_RP);LAST_RP={fr,pt:pt.clone(),name:(by.owner&&by.owner.name)||'Alguém',why,ma:mk(me),mb:mk(by),la:new Ribbon(24,new T.MeshBasicMaterial({color:new T.Color(me.line),side:T.DoubleSide})),lb:new Ribbon(24,new T.MeshBasicMaterial({color:new T.Color(by.line),side:T.DoubleSide})),sa:me.S.base,sb:by.S.base};
+  LAST_RP.la.mesh.visible=LAST_RP.lb.mesh.visible=false;$('rpLost').style.display=$('rpOver').style.display='inline-block';}
+function disposeReplay(r){scene.remove(r.ma);scene.remove(r.mb);r.la.remove();r.lb.remove();}
+function startReplay(from){if(!LAST_RP||RP)return;RP={r:LAST_RP,t:0,from,prev:G.state};G.state='replay';show(null);$('btns').classList.add('hidden');$('joy').classList.add('hidden');$('replay').classList.remove('hidden');
+  $('rpTxt').innerHTML=`✂ <b>${LAST_RP.name}</b> te cortou! ${LAST_RP.why}`;for(const c of camera.children){c.userData.wasVis=c.visible;c.visible=false;}const r=LAST_RP;r.ma.visible=r.mb.visible=r.la.mesh.visible=r.lb.mesh.visible=true;
+  RP.hid=[];const ks=[P.kite,...npcs.map(n=>n.kite),...voadas];for(const k of ks){if(!k)continue;for(const o of[k.mesh,k.lineR&&k.lineR.mesh,k.tailR&&k.tailR.mesh,k.bows&&k.bows.mesh])if(o&&o.visible){o.visible=false;RP.hid.push(o);}}
+  RP.tags=[['VOCÊ','#7fd3ff'],[r.name,'#ffd84d']].map(([t,c])=>{const d=document.createElement('div');d.className='tag';d.style.cssText+=';display:block;font-size:15px;z-index:8;color:'+c;d.textContent=t;document.body.appendChild(d);return d;});}
+function endReplay(){if(!RP)return;const r=RP.r;for(const o of RP.hid||[])o.visible=true;for(const d of RP.tags||[])d.remove();r.ma.visible=r.mb.visible=r.la.mesh.visible=r.lb.mesh.visible=false;for(const c of camera.children)c.visible=c.userData.wasVis!==false;$('replay').classList.add('hidden');G.state=RP.prev;show(RP.from);RP=null;}
+function updReplay(dt){const R=RP.r,fr=R.fr,t0=fr[0].t,t1=fr[fr.length-1].t,dur=t1-t0;RP.t+=dt*.4;const tt=Math.min(t0+RP.t,t1);let i=0;while(i<fr.length-2&&fr[i+1].t<tt)i++;const A=fr[i],B=fr[i+1]||A,u=B.t>A.t?clamp((tt-A.t)/(B.t-A.t),0,1):0;
+  {const pa=A.a.pos.clone().lerp(B.a.pos,u),pb=A.b.pos.clone().lerp(B.b.pos,u),c=pa.clone().add(pb).multiplyScalar(.5).lerp(R.pt,.25);const ab=pb.clone().sub(pa);let pr=V3(-ab.z,0,ab.x);if(pr.lengthSq()<1e-4)pr.set(0,0,1);pr.normalize();if(pr.z<0)pr.negate();
+    const sp=Math.max(pa.distanceTo(pb),pa.distanceTo(R.pt)*1.4,pb.distanceTo(R.pt)*1.4),d=clamp(sp*1.25+10,14,160),ang=Math.sin(RP.t*.35)*.35;pr.applyAxisAngle(V3(0,1,0),ang);
+    camera.position.copy(c).addScaledVector(pr,d).add(V3(0,d*.12,0));camera.lookAt(c);}
+  for(const[e0,e1,m,ln,sc]of[[A.a,B.a,R.ma,R.la,R.sa],[A.b,B.b,R.mb,R.lb,R.sb]]){const p=e0.pos.clone().lerp(e1.pos,u);m.position.copy(p);m.lookAt(camera.position);m.rotateZ(e0.psi+wrapA(e1.psi-e0.psi)*u);m.scale.setScalar(sc*2.6);
+    const pts=e0.pts.map((q,j)=>q.clone().lerp(e1.pts[j]||q,u));if(pts.length)ln.update(pts,(j,q,d)=>Math.max(.04,d*.005));}
+  RP.tags.forEach((el,ix)=>{const m=ix?R.mb:R.ma;const s2=m.position.clone().add(V3(0,2.5,0)).project(camera);el.style.display=s2.z<1?'block':'none';el.style.transform=`translate(-50%,-100%) translate(${(s2.x+1)/2*W}px,${(1-s2.y)/2*H}px)`;});
+  if(tt>=t1){if(!RP.boom){RP.boom=1;spark(R.pt,80,3);sfx('snap');labelScreen('✂ CORTOU AQUI!',30,'#ff5252');}if(RP.t>dur+2.2)endReplay();}}
 function cutKite(k,by,pt){
   spark(pt,60,2.5);addFaller(k.anchor||k.pos,pt,k.line);if(k===P.kite||by===P.kite){G.slow=.7;G.shake=.5;}
   const fl=glows[0];k.state='voada';k.dangle=k.pos.distanceTo(pt)*.7;k.vel=V3(rnd(-1,1),rnd(.2,.8),-4.5);k.spinV=rnd(-5,5);k.cutT=0;
   voadas.push(k);
-  if(k===P.kite){for(const c of voadas)if(c.state==='presa'){c.state='voada';c.lineR.mesh.visible=true;}k.mine=true;P.kite=null;G.stash--;updHud();labelScreen('TE CORTARAM!',40,'#ff5252');say2('Ih, me cortaram!');sfx('lose');vib([60,40,120]);G.state='lost';
+  if(k===P.kite){if(by&&by.mesh)saveReplay(k,by,pt);for(const c of voadas)if(c.state==='presa'){c.state='voada';c.lineR.mesh.visible=true;}k.mine=true;P.kite=null;G.stash--;updHud();labelScreen('TE CORTARAM!',40,'#ff5252');say2('Ih, me cortaram!');sfx('lose');vib([60,40,120]);G.state='lost';
     setTimeout(()=>{if(G.state!=='lost')return;if(G.stash<=0){G.best=Math.max(G.best,G.score);try{localStorage.setItem('pipa3dBest',G.best)}catch(e){}$('overSub').textContent=`Cortou ${G.score} • Aparou ${G.ap} • Recorde: ${G.best}`;show('over');G.state='over';}
       else{$('lostMsg').textContent='TE CORTARAM!';$('lostSub').textContent=`${by.owner&&by.owner.name?by.owner.name+' te cortou. ':''}Você ainda tem ${G.stash} pipa${G.stash>1?'s':''}.`;show('lost');}},1400);}
   else{const n=k.owner;n.kite=null;n.wait=rnd(4,8);
@@ -916,6 +946,7 @@ $('zIn').onclick=e=>{e.stopPropagation();setZoom(ZOOM.z*1.35);};$('zOut').onclic
 $('play').onclick=()=>{initAudio();try{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(rq){const pr=rq.call(el);if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{});}}catch(e){}startGame();};
 const bp=$('bPull');const pon=e=>{e.preventDefault();initAudio();P.pull=true;bp.classList.add('on');puxao();},poff=()=>{P.pull=false;bp.classList.remove('on');};
 bp.addEventListener('pointerdown',pon);bp.addEventListener('pointerup',poff);bp.addEventListener('pointercancel',poff);bp.addEventListener('pointerleave',poff);
+$('rpLost').onclick=()=>startReplay('lost');$('rpOver').onclick=()=>startReplay('over');$('rpSkip').onclick=()=>endReplay();
 $('bLaunch').onclick=()=>{initAudio();launch();};
 // subir na laje do bloco mais perto / descer pro pátio
 $('bRoof').onclick=()=>{initAudio();if(CFG.place!=='barra'||P.climb)return;
@@ -933,7 +964,7 @@ $('toMenu').onclick=toMenu;$('pause').onclick=toMenu;
 // ================= update =================
 let time=0;const hv=V3(0,0,0),hv2=V3(0,0,0),hv3=V3(0,0,0);
 function update(dt){
-  time+=dt;
+  time+=dt;recFrame();
   if(kp){const f=Math.exp(-dt*9);FV.x*=f;FV.y*=f;hAcc*=Math.exp(-dt*2.5);}
   P.jerk=Math.max(0,P.jerk-dt*4);
   // andar
@@ -1049,12 +1080,12 @@ function update(dt){
   if(windG)windG.gain.setTargetAtTime(.035+.025*Math.sin(time*.7),AC.currentTime,.3);
 }
 let last=performance.now(),frameN=0;
-function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.slow>0){G.slow-=dt;dt*=.3;}update(dt);if(G.shake>0){G.shake-=dt*2;camera.rotation.x+=(Math.random()-.5)*.02*G.shake;camera.rotation.y+=(Math.random()-.5)*.02*G.shake;}renderer.render(scene,camera);requestAnimationFrame(frame);}
+function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.state==='replay'){updReplay(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(G.slow>0){G.slow-=dt;dt*=.3;}update(dt);if(G.shake>0){G.shake-=dt*2;camera.rotation.x+=(Math.random()-.5)*.02*G.shake;camera.rotation.y+=(Math.random()-.5)*.02*G.shake;}renderer.render(scene,camera);requestAnimationFrame(frame);}
 // boot
 try{G.best=+localStorage.getItem('pipa3dBest')||0}catch(e){}
 applyTime(CFG.time);placePlayer();setupNPCs();setupDogs();buildOpts();applyLook();show('menu');
 $('load').style.display='none';requestAnimationFrame(frame);
-window.__G={G,P,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG};
+window.__G={G,P,startReplay,RP:()=>RP,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG};
 }
 </script>
 </body>
