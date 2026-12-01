@@ -423,7 +423,7 @@ function flyKite(k,dt,c){
   k.age+=dt;const S=k.S,TL=k.TL,CB=k.CB;k.boost=Math.max(0,k.boost-dt);
   if(c.nose){const taut=c.held||c.pull;k.drive=(k.drive||0)*Math.exp(-dt*1.8);
     if(k.spinV){k.psi=wrapA(k.psi+k.spinV*dt);k.spinV*=Math.exp(-dt*1.5);if(Math.abs(k.spinV)<.5)k.spinV=0;}
-    else if(!taut){const rate={g:.35,m:1.1,p:2.6}[k.tail]||1;k.spinDir=k.spinDir||1;k.psi=wrapA(k.psi+rate*k.spinDir*dt);}
+    else if(!taut){k.psi=wrapA(k.psi+wrapA(Math.sin(performance.now()/900+k.flut)*.08-k.psi)*Math.min(1,dt*1.6));}
     else k.spinDir=Math.random()<.5?-1:1;
     const sp=taut?(.38+k.drive*.55)*S.gain*TL.spd:.05;const cp=Math.max(.35,Math.cos(k.ph));
     k.dth=-Math.sin(k.psi)*sp/cp;k.dph=Math.cos(k.psi)*sp;
@@ -441,6 +441,8 @@ function flyKite(k,dt,c){
   const sp=hyp(k.dth*Math.cos(k.ph),k.dph);
   if(c.nose){}
   else if(c.mom&&c.held&&!c.pull&&(k.spd||0)>.06){k.psiV=0;}
+  else if(c.mom&&!c.held&&!k.spinV){// parada: fica em pé, bico pra cima, só balançando de leve no vento
+    const tgt=Math.sin(performance.now()/900+k.flut)*.07*TL.wob+Math.sin(performance.now()/370+k.flut*2)*.025;k.psiV=(k.psiV||0)+(wrapA(tgt-k.psi)*6-(k.psiV||0)*4)*dt;k.psi=wrapA(k.psi+k.psiV*dt);}
   else if(c.mom&&!k.spinV&&!(k.tail==='p'&&!c.held)){const spd=c.held?0:hyp(k.dth*Math.cos(k.ph),k.dph);const wob=Math.sin(performance.now()/380+k.flut)*.5*TL.wob*(c.held?.35:1);
     let tgt=wob;if(spd>.06){const hx=-k.dth*Math.cos(k.ph);tgt=k.dph<-Math.abs(hx)*1.2?Math.atan2(hx,k.dph):clamp(Math.atan2(hx,Math.max(k.dph,Math.abs(hx)*.2)),-1.5,1.5);}
     k.psiV=(k.psiV||0)+((wrapA(tgt-k.psi))*(spd>.06?14:7)-(k.psiV||0)*3)*dt;k.psi=wrapA(k.psi+k.psiV*dt);}
