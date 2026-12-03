@@ -1115,11 +1115,16 @@ function update(dt){
           for(let a2=0;a2<tn.length&&!hit;a2++){const sp=tn[a2].clone().project(camera);if(sp.z>1)continue;sp.x*=camera.aspect;for(let b=4;b<la.length-1;b++){if(la[b].z>1)continue;if(segD(la[b],la[b+1],sp,sp)<tol){hit=true;v.hookI=b+1;v.hookTail=a2;break;}}}}
         if(hit&&v.hookTail>1&&Math.random()<.45){const ti=(v.hookTail-1)*3;v.hookTail=0;if(ti>3){addSnag(v,v.hookI,ti);v.tailN=ti;spark(v.nodes[ti].p,10,1);sfx('snap');labelScreen('A RABIOLA FICOU NA SUA LINHA!',24,'#ffd84d');label('a pipa foi embora...',v.pos,13,'#fff');v.freeT=performance.now()+2500;v.vel.y+=1;continue;}}
         v.hookTail=0;
-        if(!hit&&v.vpts&&v.cutT>1.2&&!v.lineChk){const la=scr(pk),tol=4/H*2;const vs=v.vpts.filter((_,q)=>q%2===0).map(x=>{const sp=x.clone().project(camera);sp.x*=camera.aspect;return sp;});
-          for(let b=3;b<la.length-1&&!v.lineChk;b++){if(la[b].z>1)continue;for(let q=1;q<vs.length-1;q++){if(vs[q].z>1)continue;if(segX(la[b],la[b+1],vs[q],vs[q+1])||segD(la[b],la[b+1],vs[q],vs[q+1])<tol){v.lineChk=b+1;break;}}}
-          if(v.lineChk){const hp=pk.pts[Math.min(v.lineChk,pk.pts.length-1)].clone();
-            if(Math.random()<.5){labelScreen('A LINHA DA VOADA ROÇOU E TE CORTOU!',26,'#ff5252');cutKite(pk,{owner:v.owner||{name:'a voada'}},hp);continue;}
-            else{hit=true;v.hookI=v.lineChk;labelScreen('CORTOU A LINHA DELA!',22,'#fff');}}}
+        // linha arrastando da voada: se ela roçar na sua, pode passar (enganchar), cortar você, ou você cortar ela
+        if(!hit&&v.vpts&&v.cutT>1.2&&v.dangle>2){const la=scr(pk),tol=4/H*2;const vs=v.vpts.filter((_,q)=>q%2===0).map(x=>{const sp=x.clone().project(camera);sp.x*=camera.aspect;return sp;});let cb=0;
+          for(let b=3;b<la.length-1&&!cb;b++){if(la[b].z>1)continue;for(let q=1;q<vs.length-1;q++){if(vs[q].z>1)continue;if(segX(la[b],la[b+1],vs[q],vs[q+1])||segD(la[b],la[b+1],vs[q],vs[q+1])<tol){cb=b+1;break;}}}
+          if(cb){const hp=pk.pts[Math.min(cb,pk.pts.length-1)].clone();if(!v.rel){v.rel=time;v.relD=rnd(.35,1.3);labelScreen('A LINHA DA VOADA TÁ ARRASTANDO NA SUA!',22,'#ffd84d');sfx('tcha');}
+            pk.cF=.18;if(Math.random()<.5)spark(hp,2,1);relI=Math.max(relI,.6);
+            if(time-v.rel>v.relD){v.rel=0;const r=Math.random();
+              if(r<.34){labelScreen('A LINHA DA VOADA TE CORTOU!',28,'#ff5252');cutKite(pk,{owner:v.owner||{name:'a voada'}},hp);continue;}
+              else if(r<.67){labelScreen('VOCÊ CORTOU A LINHA DA VOADA!',24,'#fff');label('foi embora...',v.pos,13,'#fff');spark(hp,14,1.2);sfx('snap');addFaller(hp,hp.clone().add(V3(0,-v.dangle*.5,0)),v.line);v.dangle=1.2;v.freeT=performance.now()+2500;v.vel.y+=1.5;continue;}
+              else{hit=true;v.hookI=cb;labelScreen('ENGANCHOU PELA LINHA!',24,'#7dff8a');}}}
+          else if(v.rel&&time-v.rel>.5)v.rel=0;}
         if(hit){v.state='presa';v.hookI=v.hookI||pk.pts.length-1;v.hookOff=V3(rnd(-1,1),rnd(-1,0),rnd(-1,1));labelScreen('APAREI! TÁ NA MINHA!',28,'#7dff8a');say2('Aparei! Aparei!');sfx('win');vib(60);label('PUXA pra trazer • 3 puxões pra cima = solta',v.pos,13,'#fff');continue;}}
       if(v.cutT>1.5)for(const n of npcs){const nk=n.kite;if(!nk||nk.state!=='fly'||!nk.pts)continue;let near=nk.pos.distanceTo(v.pos)<5*kScale(nk);
         if(!near){const rr=2.6*kScale(v);for(let q=2;q<nk.pts.length-1&&!near;q+=1){const a=nk.pts[q],b=nk.pts[q+1],ab=b.clone().sub(a),tq=clamp(v.pos.clone().sub(a).dot(ab)/(ab.lengthSq()||1),0,1);if(a.clone().addScaledVector(ab,tq).distanceTo(v.pos)<rr)near=true;}}
