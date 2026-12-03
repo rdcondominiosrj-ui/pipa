@@ -493,7 +493,7 @@ function placeKite(k,anchor,dt){
   const sd=V3(-(k.pos.z-anchor.z),0,k.pos.x-anchor.x).normalize();const wav=len*.0028*(.45+k.slack),tt=performance.now()/1000;
   for(let i=0;i<24;i++){const t=i/23,it=1-t,env=4*t*it*(1-.35*t),we=Math.sin(t*PI)*(1-.4*t),w=Math.sin(t*PI*1.6-tt*1.3+k.flut)*wav*we;
     pts.push(V3(anchor.x+(k.pos.x-anchor.x)*t+sd.x*w,anchor.y+(k.pos.y-anchor.y)*t-sag*env+Math.cos(t*PI*2.4-tt*1.7)*wav*.3*we,anchor.z+(k.pos.z-anchor.z)*t+sd.z*w));}
-  k.pts=pts;const wm=k.cF>0?2.4:1;k.lineR.update(pts,(i,p,d)=>Math.max(.0008,d*.0011*wm*Math.max(.6,Math.min(1,150/d))));lineFlash(k);
+  k.pts=pts;const wm=k.cF>0?2.4:1;k.lineR.update(pts,(i,p,d)=>Math.max(.0007,d*.00085*wm*Math.max(.55,Math.min(1,150/d))));lineFlash(k);
 }
 function lineFlash(k){const m=k.lineR.mesh.material;if(k.cF>0){m.color.set(((performance.now()/90)|0)%2?'#fff36b':'#ff3030');}else m.color.set(k.line);}
 function orientKite(k,look){const s=kScale(k);k.mesh.scale.set(s,s,s);k.mesh.position.copy(k.pos);k.mesh.lookAt(look);k.mesh.rotateZ(k.psi);
@@ -844,7 +844,7 @@ function segX(p,q,r,t){const d=(q.x-p.x)*(t.y-r.y)-(q.y-p.y)*(t.x-r.x);if(Math.a
 function segD(p,q,r,t){const f=(a,b,c)=>{const dx=c.x-b.x,dy=c.y-b.y,L=dx*dx+dy*dy||1e-12;let u=((a.x-b.x)*dx+(a.y-b.y)*dy)/L;u=clamp(u,0,1);return hyp(a.x-b.x-u*dx,a.y-b.y-u*dy)};return Math.min(f(p,r,t),f(q,r,t),f(r,p,q),f(t,p,q))}
 // corte: a linha cruzou a outra (do jeito que você vê na tela), corta — em qualquer ponto, até perto da mão da pessoa
 const _o=new T.Vector3();
-function crossing2(A,B,out){const a=scr(A),b=scr(B),ap=A.spPrev||a,bp=B.spPrev||b,sa=A===P.kite?2:1,sb=B===P.kite?2:1,tol=12/H*2;
+function crossing2(A,B,out){const a=scr(A),b=scr(B),ap=A.spPrev||a,bp=B.spPrev||b,sa=A===P.kite?2:1,sb=B===P.kite?2:1,tol=2.5/H*2;
   for(let i=sa;i<a.length-1;i++){const p=a[i],q=a[i+1];if(p.z>1||q.z>1)continue;for(let j=sb;j<b.length-1;j++){const r=b[j],t=b[j+1];if(r.z>1||t.z>1)continue;
     let hit=segX(p,q,r,t);
     if(!hit&&ap[i]&&bp[j]&&ap[i+1]&&bp[j+1]){if(segX(p,q,bp[j],bp[j+1])||segX(ap[i],ap[i+1],r,t)||segX(p,q,r,bp[j])||segX(p,q,t,bp[j+1])||segX(r,t,p,ap[i])||segX(r,t,q,ap[i+1]))hit=[.5,.5];}
@@ -854,17 +854,28 @@ function crossing2(A,B,out){const a=scr(A),b=scr(B),ap=A.spPrev||a,bp=B.spPrev||
 function crossing(A,B,out){const a=A.pts,b=B.pts;let best=1e9;const o=new T.Vector3();for(let i=2;i<a.length-1;i+=3)for(let j=2;j<b.length-1;j+=3){const d=segDist(a[i],a[Math.min(a.length-1,i+3)],b[j],b[Math.min(b.length-1,j+3)],o);if(d<best){best=d;out.copy(o);}}return best;}
 let relI=0;
 const RELO={};
-function contacts(dt){for(const k in RELO)if(time-RELO[k].t>.6)delete RELO[k];
+let TANG=null;
+function updTangle(dt){const T0=TANG;if(!T0)return false;const A=T0.A,B=T0.B;
+  if(!A||!B||A.state!=='fly'||B.state!=='fly'||G.state!=='play'){TANG=null;return false;}
+  // as duas pipas grudadas, rodando juntas
+  B.th+=(A.th+.012-B.th)*Math.min(1,dt*2);B.ph+=(A.ph-.01-B.ph)*Math.min(1,dt*2);B.dth=A.dth;B.dph=A.dph;B.spinV=A.spinV=Math.sin(time*3)*2;
+  T0.op+=T0.rate*dt;T0.t+=dt;if(Math.random()<.3)spark(A.pos.clone().lerp(B.pos,.5),2,1);
+  const rl=$('relo');rl.classList.remove('hidden');$('reloT').textContent='EMBOLOU! PUXA RÁPIDO! (toca PUXAR)';$('reloOpp').textContent=(B.owner.name||'DELE').toUpperCase();
+  $('rbMe').style.width=Math.min(100,T0.me/T0.goal*100)+'%';$('rbOp').style.width=Math.min(100,T0.op/T0.goal*100)+'%';
+  if(T0.me>=T0.goal){TANG=null;A.spinV=B.spinV=0;labelScreen('GANHOU NO PUXA-PUXA!',32,'#7dff8a');cutKite(B,A,B.pos.clone());rl.classList.add('hidden');}
+  else if(T0.op>=T0.goal){TANG=null;A.spinV=B.spinV=0;rl.classList.add('hidden');cutKite(A,B,A.pos.clone());}
+  return true;}
+function contacts(dt){for(const k in RELO)if(time-RELO[k].t>.6)delete RELO[k];const tg=updTangle(dt);
   const live=npcs.filter(n=>n.kite&&n.kite.state==='fly'&&n.kite.age>2).map(n=>n.kite);if(P.kite&&P.kite.state==='fly'&&P.kite.age>5)live.push(P.kite);
   for(const k of live){k.contact=false;k.cF=Math.max(0,(k.cF||0)-dt);}relI=0;const pt=new T.Vector3();let mi=0;for(const g of glows)g.visible=false;let pc=null;
-  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const A=live[i],B=live[j];const d=crossing2(A,B,pt);if(d>.75)continue;
+  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const A=live[i],B=live[j];if(TANG&&(TANG.B===A||TANG.B===B||TANG.A===A||TANG.A===B))continue;const d=crossing2(A,B,pt);if(d>.75)continue;
     A.contact=B.contact=true;A.cF=B.cF=.18;const pw=k=>(k.saw*(1-.75*k.slack)+(1-k.slack)*8)*(k===P.kite?1:DF().pw);const diff=pw(A)-pw(B),thr=0,vis=A===P.kite||B===P.kite;
     if(mi<glows.length){const g=glows[mi++];g.visible=true;g.position.copy(pt);const sc=camera.position.distanceTo(pt)*(vis?.07:.035)*(1+.3*Math.sin(time*25));g.scale.set(sc,sc,1);}
     if(vis){const opp=A===P.kite?B:A;pc={opp};}
-    if(true){const lo=diff>=0?B:A,win=diff>0?A:B;const key=A.id<B.id?A.id+'_'+B.id:B.id+'_'+A.id;if(!RELO[key])RELO[key]={f:Math.random()<.35?99:rnd(.6,2.4),t:time};RELO[key].t=time;const rate=(1.1+Math.abs(diff)*.18)*RELO[key].f;lo.dmg=(lo.dmg||0)+rate*dt;win.dmg=Math.min(.95,(win.dmg||0)+rate*dt*.12);if(Math.random()<.6)spark(pt,2,1);if(vis)relI=Math.max(relI,Math.min(1,Math.abs(diff)/12));
+    if(true){const lo=diff>=0?B:A,win=diff>0?A:B;const key=A.id<B.id?A.id+'_'+B.id:B.id+'_'+A.id;if(!RELO[key]){RELO[key]={f:Math.random()<.35?99:rnd(.6,2.4),t:time};if(vis&&!TANG&&Math.random()<.2){const me=A===P.kite?A:B,op=me===A?B:A;TANG={A:me,B:op,me:0,op:0,goal:14,rate:rnd(3.2,5.2)*Math.min(1.4,DF().pw||1),t:0};A.dmg=B.dmg=0;sfx('tcha');vib([40,30,40]);labelScreen('EMBOLOU!',34,'#ffd84d');continue;}}RELO[key].t=time;const rate=(1.1+Math.abs(diff)*.18)*RELO[key].f;lo.dmg=(lo.dmg||0)+rate*dt;win.dmg=Math.min(.95,(win.dmg||0)+rate*dt*.12);if(Math.random()<.6)spark(pt,2,1);if(vis)relI=Math.max(relI,Math.min(1,Math.abs(diff)/12));
       if(!vis&&!A.relT&&!B.relT){A.relT=B.relT=2;label('relo!',pt,12,'#fff');}
       if(lo.dmg>1){cutKite(lo,win,pt);return;}}}
-  const rl=$('relo');if(pc&&G.state==='play'){rl.classList.remove('hidden');const me=P.kite;$('rbMe').style.width=Math.max(0,100-me.dmg*100)+'%';$('rbOp').style.width=Math.max(0,100-pc.opp.dmg*100)+'%';$('reloOpp').textContent=(pc.opp.owner.name||'DELE').toUpperCase();$('reloT').textContent=me.dmg<pc.opp.dmg?'RELO! SUA LINHA TÁ CORTANDO!':'RELO! SUA LINHA TÁ BAMBA, PUXA!';}else rl.classList.add('hidden');
+  const rl=$('relo');if(tg){}else if(pc&&G.state==='play'){rl.classList.remove('hidden');const me=P.kite;$('rbMe').style.width=Math.max(0,100-me.dmg*100)+'%';$('rbOp').style.width=Math.max(0,100-pc.opp.dmg*100)+'%';$('reloOpp').textContent=(pc.opp.owner.name||'DELE').toUpperCase();$('reloT').textContent=me.dmg<pc.opp.dmg?'RELO! SUA LINHA TÁ CORTANDO!':'RELO! SUA LINHA TÁ BAMBA, PUXA!';}else rl.classList.add('hidden');
   for(const A of live)for(const B of live){if(A===B||!B.nodes.length||(B.tailN||B.nodes.length)<8)continue;const a=A.pts;const tn=B.tailN||B.nodes.length;const tp=[];for(let i=2;i<tn;i+=3)tp.push([(B.tailPts?B.tailPts[i].p:B.nodes[i].p),i]);
     let cutAt=-1;for(let i=2;i<a.length-1&&cutAt<0;i++){for(let j=0;j<tp.length-1;j++){if(segDist(a[i],a[i+1],tp[j][0],tp[j+1][0],_o)<.7+.002*_o.distanceTo(camera.position)){cutAt=tp[j][1];break;}}}
     if(cutAt>3){B.tailN=cutAt;spark(B.nodes[cutAt].p,12,1);sfx('snap');if(A===P.kite||B===P.kite)label(B===P.kite?'CORTARAM SUA RABIOLA!':'CORTOU A RABIOLA!',B.nodes[cutAt].p,14,'#fff');
@@ -963,7 +974,7 @@ function startGame(){
 function nextKite(){G.state='play';newPlayerKite();show(null);tipShow('Escolha o lugar e aperte <b>SUBIR A PIPA</b>',3000);}
 $('zIn').onclick=e=>{e.stopPropagation();setZoom(ZOOM.z*1.35);};$('zOut').onclick=e=>{e.stopPropagation();setZoom(ZOOM.z/1.35);};
 $('play').onclick=()=>{initAudio();try{const el=document.documentElement,rq=el.requestFullscreen||el.webkitRequestFullscreen;if(rq){const pr=rq.call(el);if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{});}}catch(e){}startGame();};
-const bp=$('bPull');const pon=e=>{e.preventDefault();initAudio();P.pull=true;bp.classList.add('on');puxao();},poff=()=>{P.pull=false;bp.classList.remove('on');};
+const bp=$('bPull');const pon=e=>{e.preventDefault();initAudio();P.pull=true;bp.classList.add('on');if(TANG){TANG.me++;vib(15);}puxao();},poff=()=>{P.pull=false;bp.classList.remove('on');};
 {const bg=$('bGive');const gon=e=>{e.preventDefault();initAudio();P.give=true;bg.classList.add('on');},goff=()=>{P.give=false;bg.classList.remove('on');};bg.addEventListener('pointerdown',gon);bg.addEventListener('pointerup',goff);bg.addEventListener('pointercancel',goff);bg.addEventListener('pointerleave',goff);}
 bp.addEventListener('pointerdown',pon);bp.addEventListener('pointerup',poff);bp.addEventListener('pointercancel',poff);bp.addEventListener('pointerleave',poff);
 $('rpLost').onclick=()=>startReplay('lost');$('rpOver').onclick=()=>startReplay('over');$('rpSkip').onclick=()=>endReplay();
@@ -1023,7 +1034,7 @@ function update(dt){
       // linha passa pela lata e pelas mãos
       const lp=lata.localToWorld(hv3.set(0,.07,.09)).clone(),hL=handWorld(-1,new T.Vector3()).clone(),hr=hR.clone();
       const far=k.pts.slice(1);const pts=[lp,hr,...far.slice(2)];
-      k.lineR.update(pts,(i,p,d)=>Math.max(.0005,d*.0011*(k.cF>0?2.2:1)*Math.max(.6,Math.min(1,150/d))));lineFlash(k);
+      k.lineR.update(pts,(i,p,d)=>Math.max(.0005,d*.00085*(k.cF>0?2.2:1)*Math.max(.55,Math.min(1,150/d))));lineFlash(k);
       if(k.r>=k.maxR-1&&!k.longT){k.longT=1;tipShow('Acabou a linha da lata! <b>Risca pra baixo</b> pra recolher',3000);}
     }
   }
@@ -1061,12 +1072,17 @@ function update(dt){
       v.pos.addScaledVector(v.vel,dt);
       if(G.state==='play'&&!v.mine&&v.cutT>1.5&&v.pos.y<P.pos.y+2.6&&hyp(v.pos.x-P.pos.x,v.pos.z-P.pos.z)<2.4){aparar(v,'PEGOU NO AR! +1 🪁');continue;}v.psi+=v.spinV*dt;v.slack=1;
       orientKite(v,camera.position);updTail(v,dt);const end=v.pos.clone().add(V3(0,-v.dangle,v.dangle*.4));const mid=v.pos.clone().lerp(end,.5).add(V3(Math.sin(v.cutT*2)*1.5,0,0));
-      const pts=[];for(let j=0;j<24;j++){const t=j/23,it=1-t;pts.push(V3(it*it*v.pos.x+2*it*t*mid.x+t*t*end.x,it*it*v.pos.y+2*it*t*mid.y+t*t*end.y,it*it*v.pos.z+2*it*t*mid.z+t*t*end.z));}v.lineR.update(pts,lineW);v.dangle=Math.max(1,v.dangle-dt*.8);
+      const pts=[];for(let j=0;j<24;j++){const t=j/23,it=1-t;pts.push(V3(it*it*v.pos.x+2*it*t*mid.x+t*t*end.x,it*it*v.pos.y+2*it*t*mid.y+t*t*end.y,it*it*v.pos.z+2*it*t*mid.z+t*t*end.z));}v.lineR.update(pts,lineW);v.vpts=pts;v.dangle=Math.max(1,v.dangle-dt*.8);
       if(P.kite&&P.kite.state==='fly'&&!v.mine&&v.cutT>.6&&!(v.freeT&&performance.now()<v.freeT)){const pk=P.kite;let hit=pk.pos.distanceTo(v.pos)<2.4*kScale(pk);
         if(!hit){const tn=(v.tailPts||[]).slice(0,v.tailN||v.nodes.length).filter((_,i)=>i%3===0).map(x=>x.p);tn.unshift(v.pos);const la=scr(pk),tol=24/H*2;
           for(let a2=0;a2<tn.length&&!hit;a2++){const sp=tn[a2].clone().project(camera);if(sp.z>1)continue;sp.x*=camera.aspect;for(let b=4;b<la.length-1;b++){if(la[b].z>1)continue;if(segD(la[b],la[b+1],sp,sp)<tol){hit=true;v.hookI=b+1;v.hookTail=a2;break;}}}}
         if(hit&&v.hookTail>1&&Math.random()<.45){const ti=(v.hookTail-1)*3;v.hookTail=0;if(ti>3){addSnag(v,v.hookI,ti);v.tailN=ti;spark(v.nodes[ti].p,10,1);sfx('snap');labelScreen('A RABIOLA FICOU NA SUA LINHA!',24,'#ffd84d');label('a pipa foi embora...',v.pos,13,'#fff');v.freeT=performance.now()+2500;v.vel.y+=1;continue;}}
         v.hookTail=0;
+        if(!hit&&v.vpts&&v.cutT>1.2&&!v.lineChk){const la=scr(pk),tol=4/H*2;const vs=v.vpts.filter((_,q)=>q%2===0).map(x=>{const sp=x.clone().project(camera);sp.x*=camera.aspect;return sp;});
+          for(let b=3;b<la.length-1&&!v.lineChk;b++){if(la[b].z>1)continue;for(let q=1;q<vs.length-1;q++){if(vs[q].z>1)continue;if(segX(la[b],la[b+1],vs[q],vs[q+1])||segD(la[b],la[b+1],vs[q],vs[q+1])<tol){v.lineChk=b+1;break;}}}
+          if(v.lineChk){const hp=pk.pts[Math.min(v.lineChk,pk.pts.length-1)].clone();
+            if(Math.random()<.5){labelScreen('A LINHA DA VOADA ROÇOU E TE CORTOU!',26,'#ff5252');cutKite(pk,{owner:v.owner||{name:'a voada'}},hp);continue;}
+            else{hit=true;v.hookI=v.lineChk;labelScreen('CORTOU A LINHA DELA!',22,'#fff');}}}
         if(hit){v.state='presa';v.hookI=v.hookI||pk.pts.length-1;v.hookOff=V3(rnd(-1,1),rnd(-1,0),rnd(-1,1));labelScreen('APAREI! TÁ NA MINHA!',28,'#7dff8a');say2('Aparei! Aparei!');sfx('win');vib(60);label('PUXA pra trazer • 3 puxões pra cima = solta',v.pos,13,'#fff');continue;}}
       if(v.cutT>1.5)for(const n of npcs){const nk=n.kite;if(!nk||nk.state!=='fly'||!nk.pts)continue;let near=nk.pos.distanceTo(v.pos)<5*kScale(nk);
         if(!near){const rr=2.6*kScale(v);for(let q=2;q<nk.pts.length-1&&!near;q+=1){const a=nk.pts[q],b=nk.pts[q+1],ab=b.clone().sub(a),tq=clamp(v.pos.clone().sub(a).dot(ab)/(ab.lengthSq()||1),0,1);if(a.clone().addScaledVector(ab,tq).distanceTo(v.pos)<rr)near=true;}}
@@ -1109,7 +1125,7 @@ function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.state
 try{G.best=+localStorage.getItem('pipa3dBest')||0}catch(e){}
 applyTime(CFG.time);placePlayer();setupNPCs();setupDogs();buildOpts();applyLook();show('menu');
 $('load').style.display='none';requestAnimationFrame(frame);
-window.__G={G,P,startReplay,RP:()=>RP,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG,kiteTexture,KCOL};
+window.__G={G,P,startReplay,RP:()=>RP,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG,kiteTexture,KCOL,tang:o=>o?(TANG=o):TANG};
 }
 </script>
 </body>
