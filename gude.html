@@ -60,6 +60,13 @@ button{font:inherit;cursor:pointer}
 <header id="hud"></header>
 <div id="msg"><div id="msgT"></div><div id="msgS"></div></div>
 <footer id="foot"><div id="hint"></div><div id="pow" hidden><i id="powI"></i></div></footer>
+<div id="petBox" hidden><div id="pm"><i id="pmI"></i><b id="pmTxt">0%</b></div><button id="bPet">SEGURA<br>E SOLTA</button></div>
+<style>#petBox{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:6;display:flex;align-items:flex-end;gap:10px;touch-action:none}
+#pm{position:relative;width:26px;height:170px;border-radius:14px;background:#0009;border:3px solid #fff;overflow:hidden}
+#pm i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#7dff8a,#ffd23f 55%,#e23b2e)}
+#pm b{position:absolute;left:50%;bottom:-26px;transform:translateX(-50%);color:#fff;font:900 13px system-ui;text-shadow:0 1px 3px #000}
+#bPet{width:104px;height:104px;border-radius:50%;border:5px solid #fff;background:radial-gradient(circle at 35% 30%,#ffd54f,#ef6c00);color:#3a1c00;font:900 15px/1.05 system-ui;box-shadow:0 6px 18px #0007;touch-action:none;user-select:none;-webkit-user-select:none}
+#bPet.on{transform:scale(.93);background:radial-gradient(circle at 35% 30%,#ff8a65,#c62828);color:#fff}</style>
 <section id="menu" class="ov"><div class="card">
   <h1>BOLA DE<br>GUDE</h1>
   <p class="sub" id="who">Escolha o jogo.</p>
@@ -69,7 +76,7 @@ button{font:inherit;cursor:pointer}
     <button class="c" data-m="bul" disabled><b>Búlica</b><span>Acerte as 3 búlicas, ida e volta, vire matador e mate os outros.</span></button>
   </div>
   <div class="how">
-    <p><b>Peteleco:</b> puxe o dedo pra trás, como estilingue, e solte. Quanto mais puxa, mais forte.</p>
+    <p><b>Peteleco:</b> arraste o dedo pros lados pra mirar. Segure o botão: a barra de força sobe e desce. Solte na força certa, a bolinha amarela no chão mostra onde ela vai parar.</p>
     <p><b>Triângulo:</b> bolinha que sai do triângulo é sua e você joga de novo. Se o seu tecão ficar dentro, devolve uma.</p>
     <p><b>Búlica:</b> búlica 1, 2, 3, volta 2 e 1. Cada búlica certa dá outra jogada. Tecou a bola de alguém, joga de novo.</p>
   </div>
@@ -172,13 +179,14 @@ let aimDir=new V2(0,-1),camGoal={p:new V3(),l:new V3()};
 function startTurn(){if(state==='over')return;let g=0;while(players[turn].dead&&g++<9)turn=(turn+1)%players.length;
   const p=players[turn];shotBy=p;aimDir=target(p).clone().sub(p.ball.p);if(aimDir.lengthSq()<1e-6)aimDir.set(0,-1);aimDir.normalize();
   hud();placeChars();
+  $('petBox').hidden=true;
   if(p.cpu){state='cpu';hint(`Vez de ${CHARS[p.char].nome}`);later(1.1,cpuShoot);}
-  else{state='aim';hand.visible=true;hint('Puxe o dedo pra trás e solte pra dar o peteleco');}}
+  else{state='aim';hand.visible=true;hint('Arraste pros lados pra mirar • segure e solte o botão na força certa');$('petBox').hidden=false;}}
 function placeChars(){players.forEach((p,i)=>{if(!p.cpu)return;const c=people[p.char];let pos,face;
   if(p===shotBy){const d=aimDir.clone().multiplyScalar(-.42);pos=new V3(p.ball.p.x+d.x,0,p.ball.p.y+d.y);face=Math.atan2(aimDir.x,aimDir.y);}
   else{const a=i*2.1+1;pos=new V3(O.x+Math.cos(a)*1.9,0,O.z+Math.sin(a)*1.5);face=Math.atan2(O.x-pos.x,O.z-pos.z);}
-  c.root.position.copy(pos);c.root.rotation.y=face;});}
-function shoot(p,dir,speed){p.ball.v.copy(dir).multiplyScalar(speed);startInside=new Set(balls.filter(b=>!b.owner&&b.alive&&mode==='tri'&&inTri(b.p)));hitsThisShot=[];enteredHole=-1;state='roll';hand.visible=false;$('pow').hidden=true;flickS();hint('');}
+  c.root.position.copy(pos);c.root.rotation.y=face;setAnim(c,p===shotBy?'kneel':'idle');});}
+function shoot(p,dir,speed){p.ball.v.copy(dir).multiplyScalar(speed);startInside=new Set(balls.filter(b=>!b.owner&&b.alive&&mode==='tri'&&inTri(b.p)));hitsThisShot=[];enteredHole=-1;state='roll';hand.visible=false;$('pow').hidden=true;$('petBox').hidden=true;PW.hold=false;$('bPet').classList.remove('on');flickS();hint('');}
 let enteredHole=-1;
 function cpuShoot(){const p=shotBy;const t=target(p);const d=t.clone().sub(p.ball.p);const dist=d.length();d.normalize();
   const err=(mode==='bul'&&!p.matador?.035:.05)*(1+dist*.6);const a=Math.atan2(d.y,d.x)+(Math.random()-.5)*2*err;
@@ -221,22 +229,24 @@ function resolve(){const p=shotBy;let again=false;
 function placeEdge(q,i){const h=holes[i],nx=ROUTE[q.prog]??0,tgt=holes[Math.min(2,Math.max(0,nx))];let d=tgt.clone().sub(h);if(d.lengthSq()<1e-6)d.set(0,1);d.normalize();
   q.ball.hole=-1;q.ball.sink=0;q.ball.p.copy(h).addScaledVector(d,.075);q.ball.v.set(0,0);}
 const fliers=[];function flyAway(b){fliers.push({b,t:0,from:b.mesh.position.clone()});}
-function endGame(w){state='over';hud();let txt,sub;
+function endGame(w){state='over';$('petBox').hidden=true;hud();let txt,sub;
   if(mode==='tri'){const best=Math.max(...players.map(p=>p.got));const ws=players.filter(p=>p.got===best);w=ws[0];sub=players.map(p=>`${CHARS[p.char].nome}: ${p.got}`).join(' · ');txt=ws.length>1?'EMPATOU!':(!w.cpu?'GANHOU!':'PERDEU!');}
   else{txt=!w.cpu?'GANHOU!':'PERDEU!';sub=`${CHARS[w.char].nome} ficou por último`;}
   if(!w.cpu)win();$('ovT').textContent=txt;$('ovS').textContent=sub;setTimeout(()=>{$('over').hidden=false;},1300);}
 
 /* ---------- toque (estilingue) ---------- */
 const cv=renderer.domElement;let drag=null;
-function dragVec(e){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;const fw=new V3();camera.getWorldDirection(fw);fw.y=0;fw.normalize();const rt=new V3(-fw.z,0,fw.x);
-  const w=new V2(rt.x*dx-fw.x*dy,rt.z*dx-fw.z*dy);const L=Math.hypot(dx,dy);return{dir:w.lengthSq()?w.normalize().multiplyScalar(-1):null,pow:clamp(L/(innerHeight*.32),0,1)};}
-cv.addEventListener('pointerdown',e=>{audioInit();if(state!=='aim')return;drag={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId);}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(!drag||state!=='aim')return;const r=dragVec(e);if(r.dir&&r.pow>.04){aimDir.copy(r.dir);aimPow=r.pow;$('pow').hidden=false;$('powI').style.width=(r.pow*100)+'%';}});
-cv.addEventListener('pointerup',e=>{if(!drag)return;const r=dragVec(e);drag=null;if(state!=='aim')return;if(!r.dir||r.pow<.06){$('pow').hidden=true;aimPow=0;return;}
-  flickT=.18;shoot(shotBy,r.dir,.25+r.pow*2.75);aimPow=0;});
+const PW={hold:false,t:0,v:0};const spOf=v=>.2+v*2.8,stopDist=v=>{const sp=spOf(v);return sp*sp/(2*DEC);};
+cv.addEventListener('pointerdown',e=>{audioInit();if(state!=='aim')return;drag={x:e.clientX,y:e.clientY,ang:Math.atan2(aimDir.y,aimDir.x)};try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag||state!=='aim')return;const fine=Math.abs(e.clientY-drag.y)>innerHeight*.18?.35:1;const a=drag.ang+(e.clientX-drag.x)*.0042*fine;aimDir.set(Math.cos(a),Math.sin(a));});
+cv.addEventListener('pointerup',()=>{drag=null;});
+const bPet=$('bPet');
+bPet.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audioInit();if(state!=='aim')return;PW.hold=true;PW.t=0;bPet.classList.add('on');try{bPet.setPointerCapture(e.pointerId);}catch(_){}});
+const petUp=e=>{if(!PW.hold)return;PW.hold=false;bPet.classList.remove('on');if(state!=='aim')return;if(PW.v<.02)return;flickT=.18;aimPow=PW.v;shoot(shotBy,aimDir.clone(),spOf(PW.v));aimPow=0;};
+bPet.addEventListener('pointerup',petUp);bPet.addEventListener('pointercancel',petUp);
 cv.addEventListener('pointercancel',()=>{drag=null;});
-let aimPow=0,flickT=0;
-const aimLine=new THREE.Mesh(new THREE.PlaneGeometry(.006,1).translate(0,.5,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.85,depthTest:false}));aimLine.renderOrder=9;scene.add(aimLine);
+let aimPow=0,flickT=0;const _kv=new V3();const stopMark=new THREE.Mesh(new THREE.RingGeometry(.018,.03,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.95,depthTest:false}));stopMark.renderOrder=9;scene.add(stopMark);
+const aimLine=new THREE.Mesh(new THREE.PlaneGeometry(.012,1).translate(0,.5,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.85,depthTest:false}));aimLine.renderOrder=9;scene.add(aimLine);
 
 /* ---------- menu ---------- */
 document.querySelectorAll('#nOpp [data-n]').forEach(b=>b.onclick=()=>{nOpp=+b.dataset.n;document.querySelectorAll('#nOpp [data-n]').forEach(x=>x.classList.toggle('on',x===b));});
@@ -248,6 +258,7 @@ const camP=new V3(O.x,1.6,O.z+2.8),camL=new V3(O.x,0,O.z);let T=0;
 function updCam(dt){let p,l;const sb=shotBy&&shotBy.ball;
   if(state==='menu'||!sb){p=new V3(O.x+Math.sin(T*.2)*1.2,1.4,O.z+2.6);l=new V3(O.x,0,O.z-.4);}
   else if(state==='aim'){const b=sb.p;p=new V3(b.x-aimDir.x*.42,.36,b.y-aimDir.y*.42);l=new V3(b.x+aimDir.x*.9,0,b.y+aimDir.y*.9);}
+  else if(state==='cpu'&&shotBy.cpu){const b=sb.p,px=-aimDir.y,pz=aimDir.x;p=new V3(b.x+px*1.5+aimDir.x*.35,.95,b.y+pz*1.5+aimDir.y*.35);l=new V3(b.x-aimDir.x*.1,.3,b.y-aimDir.y*.1);}
   else if(state==='cpu'||state==='wait'){const C=mode==='tri'&&tri?tri[0].clone().add(tri[1]).add(tri[2]).multiplyScalar(1/3):new V2(O.x,O.z-.3);p=new V3(O.x+.95,.62,(C.y+risca)/2+.35);l=new V3(C.x-.05,0,(C.y*2+risca)/3);}
   else{let cx=0,cz=0,n=0;for(const b of balls)if(b.alive&&b.v.lengthSq()>1e-4){cx+=b.p.x;cz+=b.p.y;n++;}if(!n){cx=sb.p.x;cz=sb.p.y;n=1;}cx/=n;cz/=n;
     const a=shotBy.cpu?new V2(O.x+.5,risca+.9).sub(new V2(cx,cz)).normalize():aimDir.clone().multiplyScalar(-1);p=new V3(cx+a.x*.7,.6,cz+a.y*.7);l=new V3(cx,0,cz);}
@@ -258,14 +269,18 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)
   const moving=physics(dt);
   if(state==='roll'&&!moving&&!fliers.length){state='settle';later(.35,resolve);}
   for(let i=fliers.length-1;i>=0;i--){const f=fliers[i];f.t+=dt;const k=f.t/.6;f.b.mesh.position.set(f.from.x,f.from.y+Math.sin(Math.min(1,k)*Math.PI)*.25+k*.1,f.from.z+k*.5);f.b.mesh.scale.setScalar(Math.max(.01,1-k));if(k>=1){f.b.mesh.visible=false;fliers.splice(i,1);}}
-  for(const k in people){const c=people[k];c.mixer.update(dt);}
+  for(const k in people){const c=people[k];c.mixer.update(dt);if(c.cur==='kneel'){c.root.updateMatrixWorld(true);let mn=1e9;for(const n of['LeftFoot','RightFoot','LeftLeg','RightLeg','LeftToeBase','RightToeBase']){const b=c.B[n];if(b){b.getWorldPosition(_kv);mn=Math.min(mn,_kv.y);}}if(mn<1e8)c.root.position.y+=(.06-mn);}else c.root.position.y=0;}
   for(const k of W.kites){k.m.position.set(k.b.x+Math.sin(T*.5+k.ph)*1.6,k.b.y+Math.sin(T*.8+k.ph)*.9,k.b.z);k.m.rotation.z=Math.sin(T*1.1+k.ph)*.35;}
   W.tail.rotation.y=Math.sin(T*6)*.6;
-  const sb=shotBy&&shotBy.ball;aimLine.visible=state==='aim'&&!!sb;if(aimLine.visible){aimLine.position.set(sb.p.x,.012,sb.p.y);aimLine.rotation.y=Math.atan2(aimDir.x,aimDir.y);aimLine.scale.set(1,1,.12+aimPow*.9);}
+  const sb=shotBy&&shotBy.ball;aimLine.visible=state==='aim'&&!!sb;if(aimLine.visible){aimLine.position.set(sb.p.x,.012,sb.p.y);aimLine.rotation.y=Math.atan2(aimDir.x,aimDir.y);const sd=PW.hold?stopDist(PW.v):0;aimLine.scale.set(1,1,PW.hold?Math.max(.05,sd):.5);}
+  if(PW.hold&&state==='aim'){PW.t+=dt;PW.v=(1-Math.cos(PW.t*2.4))/2;}else if(!PW.hold)PW.v=0;
+  $('pmI').style.height=(PW.v*100)+'%';$('pmTxt').textContent=Math.round(PW.v*100)+'%';
+  stopMark.visible=aimLine.visible&&PW.hold;if(stopMark.visible){const sd=stopDist(PW.v);stopMark.position.set(sb.p.x+aimDir.x*sd,.013,sb.p.y+aimDir.y*sd);stopMark.scale.setScalar(1+Math.sin(T*10)*.12);}
   updCam(dt);
-  if(hand.visible||flickT>0){flickT=Math.max(0,flickT-dt);const pull=aimPow*.06;hand.visible=state==='aim'||flickT>0;hand.position.set(.05,-.2-pull*.3,-.32+pull+(flickT>0?-.05*Math.sin(flickT/.18*Math.PI):0));hand.rotation.set(-.9,0,.15);}
+  if(hand.visible||flickT>0){flickT=Math.max(0,flickT-dt);const pull=PW.v*.06;hand.visible=state==='aim'||flickT>0;hand.position.set(.05,-.2-pull*.3,-.32+pull+(flickT>0?-.05*Math.sin(flickT/.18*Math.PI):0));hand.rotation.set(-.9,0,.15);}
   renderer.render(scene,camera);}
 requestAnimationFrame(loop);
+window.__G={PW,get state(){return state;},players:()=>players,people,turn:()=>turn};
 }
 </script>
 </body>

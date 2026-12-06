@@ -23,7 +23,7 @@ export function makeChar(model){
   m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
   const B={};m.traverse(b=>{if(b.isBone)B[key(b.name)]=b;});
   const mixer=new THREE.AnimationMixer(m),acts={};
-  for(const n in CLIPS[model]){acts[n]=mixer.clipAction(CLIPS[model][n]);if(/hit|pitch|cheer$/.test(n)&&n!=='sitcheer'){acts[n].setLoop(THREE.LoopOnce,1);acts[n].clampWhenFinished=true;}}
+  for(const n in CLIPS[model]){acts[n]=mixer.clipAction(CLIPS[model][n]);if(/hit|pitch|throw|cheer$/.test(n)&&n!=='sitcheer'){acts[n].setLoop(THREE.LoopOnce,1);acts[n].clampWhenFinished=true;}}
   acts.idle.play();
   const c={root,model:m,name:model,B,mixer,acts,cur:'idle',meta:META[model],fade:null};
   const up=mixer.update.bind(mixer);

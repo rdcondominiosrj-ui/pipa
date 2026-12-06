@@ -531,7 +531,7 @@ function placeKite(k,anchor,dt){
   k.anchor=anchor.clone();k.pos.copy(anchor).addScaledVector(kDir(k.th,k.ph),k.r);
   orientKite(k,anchor);updTail(k,dt);
   // linha: reta junto da pipa (puxada pelo vento), barriga só perto da mão; ondinha some perto da pipa
-  const pts=[];const len=anchor.distanceTo(k.pos),sag=len*(.007+.012*k.slack);
+  const pts=[];const len=anchor.distanceTo(k.pos),sag=len*(.006+.03*k.slack*k.slack);
   const sd=V3(-(k.pos.z-anchor.z),0,k.pos.x-anchor.x).normalize();const wav=len*.0028*(.45+k.slack),tt=performance.now()/1000;
   for(let i=0;i<24;i++){const t=i/23,it=1-t,env=4*t*it*(1-.35*t),we=Math.sin(t*PI)*(1-.4*t),w=Math.sin(t*PI*1.6-tt*1.3+k.flut)*wav*we;
     pts.push(V3(anchor.x+(k.pos.x-anchor.x)*t+sd.x*w,anchor.y+(k.pos.y-anchor.y)*t-sag*env+Math.cos(t*PI*2.4-tt*1.7)*wav*.3*we,anchor.z+(k.pos.z-anchor.z)*t+sd.z*w));}
@@ -1096,6 +1096,8 @@ function update(dt){
   armR.position.set(.17+jx,-.15+jy-(P.jerkSide>0?jr:0)+Math.sin(P.walkPh)*.01,-.46+(P.jerkSide>0?jr:0));armR.rotation.set(.5+jy*3,0,-.25);
   if(twoHands){armL.position.set(.0+jx*.8,-.19+jy-(P.jerkSide<0?jr:0),-.44+(P.jerkSide<0?jr:0));armL.rotation.set(.45+jy*3,0,.2);lata.position.set(-.3,-.36,-.56);lata.rotation.set(.2,.5,-1.2);lata.scale.setScalar(1.05);}
   else{armL.position.set(-.27,-.29,-.52);armL.rotation.set(.1,.3,.5);lata.position.set(-.26,-.3,-.58);lata.rotation.set(.2,.4,-1.25);lata.scale.setScalar(1.05);}
+  if(twoHands){const tgtH=(P.pull&&k&&k.state==='fly')?1:0;P.hoh=(P.hoh||0)+(tgtH-(P.hoh||0))*Math.min(1,dt*8);if(P.hoh>.01){const a=Math.sin(P.pullPh||0)*P.hoh,b=-a;
+    armR.position.y+=a*.06;armR.position.z+=-a*.08;armR.rotation.x+=a*.5;armL.position.y+=b*.06;armL.position.z+=-b*.08;armL.position.x-=.03*P.hoh;armL.rotation.x+=b*.5;}}
   self.visible=false;self.position.set(P.pos.x,P.pos.y,P.pos.z);self.rotation.y=-P.yaw;self.children[self.children.length-1].visible=false;
   camera.updateMatrixWorld(true);
   if(lampLights[0].intensity>0){const near=lampPos.slice().sort((a,b)=>a.distanceToSquared(P.pos)-b.distanceToSquared(P.pos));lampLights.forEach((l,i)=>l.position.copy(near[i]));}
