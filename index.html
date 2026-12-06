@@ -1140,7 +1140,7 @@ function update(dt){
   updSnags(dt);
   for(let i=fallers.length-1;i>=0;i--){const f=fallers[i];f.t+=dt;f.b.y=Math.max(0,f.b.y-dt*(2+f.t*4));f.b.lerp(f.a,dt*.3);const mid=f.a.clone().lerp(f.b,.5);mid.y-=f.t*3;const pts=[];for(let j=0;j<16;j++){const t=j/15,it=1-t;pts.push(V3(it*it*f.a.x+2*it*t*mid.x+t*t*f.b.x,Math.max(0,it*it*f.a.y+2*it*t*mid.y+t*t*f.b.y),it*it*f.a.z+2*it*t*mid.z+t*t*f.b.z));}
     f.r.update(pts,lineW);f.r.mesh.material.opacity=Math.max(0,.9-f.t*.25);if(f.t>3.5){f.r.remove();fallers.splice(i,1);}}
-  updHumans(dt,time);
+  updHumans(dt,time);updBirds(dt);
   // cachorros
   for(const d of dogs){d.wait-=dt;let tgt=d.tgt;const grd=voadas.find(v=>v.state==='chao'&&hyp(v.pos.x-d.pos.x,v.pos.z-d.pos.z)<40&&hyp(v.pos.x,v.pos.z)<60);
     if(grd&&!d.chasing){d.chasing=grd;d.tgt=V3(grd.pos.x+rnd(-1,1),0,grd.pos.z+rnd(-1,1));d.wait=0;}
@@ -1163,12 +1163,46 @@ function update(dt){
   if(windG)windG.gain.setTargetAtTime(.035+.025*Math.sin(time*.7),AC.currentTime,.3);
 }
 let last=performance.now(),frameN=0;
+
+// ===== pássaros passando de dia (bandos e urubus planando) =====
+const BIRDS=[];let birdT=4;
+const birdMat=new T.MeshLambertMaterial({color:'#1f1d1b',side:T.DoubleSide});
+function birdMesh(span,urubu){const g=new T.Group();
+  const body=new T.Mesh(new T.SphereGeometry(.5,8,6),birdMat);body.scale.set(span*.09,span*.08,span*(urubu?.3:.34));g.add(body);
+  const head=new T.Mesh(new T.SphereGeometry(.5,6,5),birdMat);head.scale.setScalar(span*.07);head.position.z=-span*.19;g.add(head);
+  const tail=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,span*.12,-span*.07,0,span*.3,span*.07,0,span*.3],3)),birdMat);g.add(tail);
+  const wing=sg=>{const w=new T.Group(),h=span*.5,c=span*(urubu?.2:.16);
+    const ge=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([0,0,-c*.5, sg*h*.45,0,-c*.55, 0,0,c*.5, sg*h*.45,0,-c*.55, sg*h*.45,0,c*.4, 0,0,c*.5, sg*h*.45,0,-c*.55, sg*h,0,c*(urubu?.1:.35), sg*h*.45,0,c*.4],3));ge.computeVertexNormals();
+    w.add(new T.Mesh(ge,birdMat));g.add(w);return w;};
+  g.userData.wl=wing(1);g.userData.wr=wing(-1);return g;}
+function spawnFlock(){const n=(rnd(3,10))|0,a=rnd(0,TAU),dist=rnd(140,190),hgt=rnd(22,65),sp=rnd(8,13),span=rnd(.45,.65);
+  const start=V3(P.pos.x+Math.cos(a)*dist,hgt,P.pos.z+Math.sin(a)*dist),tgt=V3(P.pos.x+rnd(-60,60),hgt+rnd(-8,8),P.pos.z+rnd(-60,60)-30);
+  const dir=tgt.sub(start).setY(0).normalize(),side=V3(-dir.z,0,dir.x);
+  for(let i=0;i<n;i++){const k=Math.ceil(i/2),sg=i%2?1:-1;const m=birdMesh(span*rnd(.9,1.1),false);
+    m.position.copy(start).addScaledVector(dir,-k*rnd(1.6,2.6)).addScaledVector(side,sg*k*rnd(1.4,2.2)).add(V3(rnd(-.8,.8),rnd(-.8,.8),rnd(-.8,.8)));
+    scene.add(m);BIRDS.push({m,v:dir.clone().multiplyScalar(sp),ph:rnd(0,TAU),fr:rnd(9,12),glide:0,t:0,urubu:false});}}
+function spawnUrubus(){const n=(rnd(1,4))|0,c=V3(P.pos.x+rnd(-90,90),0,P.pos.z+rnd(-120,-20));
+  for(let i=0;i<n;i++){const m=birdMesh(rnd(1.5,1.8),true);scene.add(m);BIRDS.push({m,urubu:true,c,R:rnd(18,40),h:rnd(55,95),ang:rnd(0,TAU),w:rnd(.12,.2)*(Math.random()<.5?1:-1),ph:rnd(0,TAU),t:0,life:rnd(40,80)});}}
+function updBirds(dt){const t=TIMES[CFG.time];const day=t&&!t.night;
+  if(day&&G.state==='play'){birdT-=dt;if(birdT<=0){if(Math.random()<.72)spawnFlock();else spawnUrubus();birdT=CFG.time==='tarde'?rnd(14,30):rnd(8,22);}}
+  for(let i=BIRDS.length-1;i>=0;i--){const b=BIRDS[i],m=b.m;b.t+=dt;let flap;
+    if(b.urubu){b.ang+=b.w*dt;const x=b.c.x+Math.cos(b.ang)*b.R,z=b.c.z+Math.sin(b.ang)*b.R,y=b.h+Math.sin(b.t*.3+b.ph)*3;
+      const nx=b.c.x+Math.cos(b.ang+.05*Math.sign(b.w))*b.R,nz=b.c.z+Math.sin(b.ang+.05*Math.sign(b.w))*b.R;m.position.set(x,y,z);m.lookAt(nx,y,nz);m.rotateY(PI);m.rotateZ(-Math.sign(b.w)*.35);
+      flap=Math.sin(b.t*.7+b.ph)>.96?Math.sin(b.t*7)*.35:.12;
+      if(b.t>b.life){b.h+=dt*4;if(b.t>b.life+20){scene.remove(m);BIRDS.splice(i,1);continue;}}}
+    else{m.position.addScaledVector(b.v,dt);m.position.y+=Math.sin(b.t*1.3+b.ph)*dt*.6;m.lookAt(m.position.x+b.v.x,m.position.y,m.position.z+b.v.z);m.rotateY(PI);
+      if(b.glide>0){b.glide-=dt;flap=.25;}else{flap=Math.sin(b.t*b.fr+b.ph)*.75;if(Math.random()<dt*.25)b.glide=rnd(.6,1.6);}
+      if(hyp(m.position.x-P.pos.x,m.position.z-P.pos.z)>230&&b.t>4){scene.remove(m);BIRDS.splice(i,1);continue;}}
+    m.userData.wl.rotation.z=flap;m.userData.wr.rotation.z=-flap;
+    if(!day){m.visible=false;}}
+  if(!day&&BIRDS.length){for(const b of BIRDS)scene.remove(b.m);BIRDS.length=0;}}
+
 function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.state==='replay'){updReplay(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(G.slow>0){G.slow-=dt;dt*=.3;}update(dt);if(G.shake>0){G.shake-=dt*2;camera.rotation.x+=(Math.random()-.5)*.02*G.shake;camera.rotation.y+=(Math.random()-.5)*.02*G.shake;}renderer.render(scene,camera);requestAnimationFrame(frame);}
 // boot
 try{G.best=+localStorage.getItem('pipa3dBest')||0}catch(e){}
 applyTime(CFG.time);placePlayer();setupNPCs();setupDogs();buildOpts();applyLook();show('menu');
 $('load').style.display='none';requestAnimationFrame(frame);
-window.__G={G,P,startReplay,RP:()=>RP,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG,kiteTexture,KCOL,tang:o=>o?(TANG=o):TANG};
+window.__G={G,P,startReplay,RP:()=>RP,cut:cutKite,runners:()=>runners,combo:comboCut,npcs:()=>npcs,voadas:()=>voadas,startGame,launch,CFG,kiteTexture,KCOL,tang:o=>o?(TANG=o):TANG,birds:()=>BIRDS,flock:()=>spawnFlock(),urubu:()=>spawnUrubus()};
 }
 </script>
 </body>
