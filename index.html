@@ -466,7 +466,7 @@ function flyKite(k,dt,c){
   else if(c.held&&c.mom){}
   else if(c.held){const rs=Math.min(1,dt*S.resp);k.dth+=(c.vth*S.gain*TL.spd-k.dth)*rs;k.dph+=(c.vph*S.gain*TL.spd-k.dph)*rs;k.dr+=((c.reel||0)-k.dr)*Math.min(1,dt*6);}
   else{const gr=k===P.kite&&P.give?CB.rate*3.2:CB.rate;k.dr+=(gr-k.dr)*Math.min(1,dt*(k===P.kite&&P.give?6:4));k.dth+=(wrapA(-k.th)*.35-k.dth)*Math.min(1,dt*1.5);k.dph+=((CB.rest-k.ph)*.5-k.dph)*Math.min(1,dt*1.5);}
-  if(c.held&&c.mom&&!c.pull){k.spdT=(k.spdT||0)*Math.exp(-dt*3.2);k.spd=(k.spd||0)+(k.spdT-(k.spd||0))*Math.min(1,dt*5);if(k.psiT!=null)k.psi=wrapA(k.psi+wrapA(k.psiT-k.psi)*Math.min(1,dt*6));const cp=Math.max(.35,Math.cos(k.ph));k.dth=-Math.sin(k.psi)*k.spd/cp;k.dph=Math.cos(k.psi)*k.spd-(Math.max(0,k.ph-.95)*.8);k.dr+=(1.6-k.dr)*Math.min(1,dt*2);}
+  if(c.held&&c.mom&&!c.pull){k.spd=(k.spd||0)*Math.exp(-dt*4);const cp=Math.max(.35,Math.cos(k.ph));k.dth=-Math.sin(k.psi)*k.spd/cp;k.dph=Math.cos(k.psi)*k.spd-(Math.max(0,k.ph-.95)*.8);k.dr+=(1.6-k.dr)*Math.min(1,dt*2);}
   k.th+=k.dth*dt*.68;k.ph+=k.dph*dt*.68;k.r+=k.dr*dt;
   k.th=wrapA(k.th);
   if(k.ph<.07){k.ph=.07;k.dph=Math.max(0,k.dph)}if(k.ph>1.25){k.ph=1.25;k.dph=Math.min(0,k.dph)}
@@ -490,8 +490,8 @@ function placeKite(k,anchor,dt){
   k.anchor=anchor.clone();k.pos.copy(anchor).addScaledVector(kDir(k.th,k.ph),k.r);
   orientKite(k,anchor);updTail(k,dt);
   // linha: reta junto da pipa (puxada pelo vento), barriga só perto da mão; ondinha some perto da pipa
-  k.slackL=(k.slackL==null?k.slack:k.slackL)+(k.slack-(k.slackL==null?k.slack:k.slackL))*Math.min(1,dt*1.6);const pts=[];const len=anchor.distanceTo(k.pos),sag=len*(.007+.012*k.slackL);
-  const sd=V3(-(k.pos.z-anchor.z),0,k.pos.x-anchor.x).normalize();const wav=len*.0024*(.45+k.slackL),tt=performance.now()/1000;
+  const pts=[];const len=anchor.distanceTo(k.pos),sag=len*(.007+.012*k.slack);
+  const sd=V3(-(k.pos.z-anchor.z),0,k.pos.x-anchor.x).normalize();const wav=len*.0028*(.45+k.slack),tt=performance.now()/1000;
   for(let i=0;i<24;i++){const t=i/23,it=1-t,env=4*t*it*(1-.35*t),we=Math.sin(t*PI)*(1-.4*t),w=Math.sin(t*PI*1.6-tt*1.3+k.flut)*wav*we;
     pts.push(V3(anchor.x+(k.pos.x-anchor.x)*t+sd.x*w,anchor.y+(k.pos.y-anchor.y)*t-sag*env+Math.cos(t*PI*2.4-tt*1.7)*wav*.3*we,anchor.z+(k.pos.z-anchor.z)*t+sd.z*w));}
   k.pts=pts;const wm=k.cF>0?2.4:1;k.lineR.update(pts,(i,p,d)=>Math.max(.0007,d*.00085*wm*Math.max(.55,Math.min(1,150/d))));lineFlash(k);
@@ -826,14 +826,14 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 function gesture(dx,dy){const k=P.kite;if(!k)return;
   if(k.state==='hand')return;
   if(k.state!=='fly')return;const len=hyp(dx,dy);if(len<1.5)return;const h=Math.atan2(dy,dx);if(kp.lastH!==null)hAcc+=wrapA(h-kp.lastH);kp.lastH=h;
-  {const g=k.S.gain*k.TL.spd;const tg=Math.atan2(-dx,-dy);if(k.psiT==null)k.psiT=k.psi;k.psiT=wrapA(k.psiT+wrapA(tg-k.psiT)*Math.min(1,len*.05));k.spdT=Math.min(2.2,(k.spdT||0)+len*.005*g);k.boost=Math.max(k.boost,.12);P.tent=(P.tent||0)+hyp(dx,dy);if(P.tent>26){P.tent=0;sfx('tcha');P.jerk=Math.min(1,P.jerk+.5);P.jerkSide*=-1;}}
+  {const g=k.S.gain*k.TL.spd;const tg=Math.atan2(-dx,-dy);k.psi=wrapA(k.psi+wrapA(tg-k.psi)*Math.min(1,len*.04));k.spd=Math.min(2.2,(k.spd||0)+len*.0055*g);k.boost=Math.max(k.boost,.12);P.tent=(P.tent||0)+hyp(dx,dy);if(P.tent>26){P.tent=0;sfx('tcha');P.jerk=Math.min(1,P.jerk+.5);P.jerkSide*=-1;}}
   if(Math.abs(hAcc)>5.4&&!k.spinV){k.spinV=Math.sign(hAcc)*13*k.TL.spin;hAcc=0;label('CORRUPIO!',k.pos,18,'#fff');}
   {const now=performance.now();if(dy<-1){if(!PUX.run||(!PUX.run.done&&now-PUX.run.t>900))PUX.run={t:now,d:0};PUX.run.d+=-dy;if(!PUX.run.done&&PUX.run.d>H*.07){PUX.run.done=true;puxao();}}else if(dy>3)PUX.run=null;} if(FV.y<-1700&&!k.rancT){k.rancT=1;label('RANCÃO!',k.pos,18,'#ffd84d');setTimeout(()=>k.rancT=0,900);}
   if(FV.y>1300&&!k.desbT){k.desbT=1;label('DESBICOU!',k.pos,17,'#fff');setTimeout(()=>k.desbT=0,900);}
   }
 function tap(x,y){const k=P.kite;if(!k)return;
   for(const v of voadas){if(v.mine)continue;const s=v.pos.clone().project(camera);const sx=(s.x+1)/2*W,sy=(1-s.y)/2*H;if(s.z<1&&hyp(sx-x,sy-y)<50&&k.state==='fly'&&k.pos.distanceTo(v.pos)<16){aparar(v,'APAROU! TÁ NA MINHA!');return;}}
-  if(k.state!=='fly'||isLooking())return;k.spdT=Math.min(3,(k.spdT||0)+.8*k.S.gain);k.boost=.35;sfx('tcha');P.jerk=1;P.jerkSide*=-1;
+  if(k.state!=='fly'||isLooking())return;k.spd=Math.min(3,(k.spd||0)+.8*k.S.gain);k.boost=.35;sfx('tcha');P.jerk=1;P.jerkSide*=-1;
   const n=performance.now();taps=taps.filter(t=>n-t<1200);taps.push(n);if(taps.length===3)label('TENTEANDO!',k.pos,16,'#fff');}
 function zip(f){const n=performance.now();if(f||n-lastZip>110){lastZip=n;sfx('zip');}}
 function launch(){const k=P.kite;if(!k||k.state!=='hand')return;k.state='fly';k.r=3;k.ph=.45;k.th=wrapA(P.yaw);k.dph=1.5;k.dr=6;k.age=0;sfx('zip');P.jerk=1;tipShow('<b>Risca</b> pra guiar • <b>solta o dedo</b> = dá linha • segura <b>✋ PUXAR</b> = puxa e recolhe a linha',7000);}
@@ -910,7 +910,7 @@ function contacts(dt){for(const k in RELO)if(time-RELO[k].t>.6)delete RELO[k];co
     A.contact=B.contact=true;A.cF=B.cF=.18;const pw=k=>(k.saw*(1-.75*k.slack)+(1-k.slack)*8)*(k===P.kite?1:DF().pw);const diff=pw(A)-pw(B),thr=0,vis=A===P.kite||B===P.kite;
     if(mi<glows.length){const g=glows[mi++];g.visible=true;g.position.copy(pt);const sc=camera.position.distanceTo(pt)*(vis?.07:.035)*(1+.3*Math.sin(time*25));g.scale.set(sc,sc,1);}
     if(vis){const opp=A===P.kite?B:A;pc={opp};}
-    if(true){const lo=diff>=0?B:A,win=diff>0?A:B;const key=A.id<B.id?A.id+'_'+B.id:B.id+'_'+A.id;if(!RELO[key]){RELO[key]={f:Math.random()<.35?99:rnd(.6,2.4),t:time};if(vis&&!TANG&&Math.random()<.2){const me=A===P.kite?A:B,op=me===A?B:A;TANG={A:me,B:op,me:0,op:0,goal:14,rate:rnd(3.2,5.2)*Math.min(1.4,DF().pw||1),t:0};A.dmg=B.dmg=0;sfx('tcha');vib([40,30,40]);labelScreen('EMBOLOU!',34,'#ffd84d');continue;}}RELO[key].t=time;const rate=(1.1+Math.abs(diff)*.18)*RELO[key].f;lo.dmg=(lo.dmg||0)+rate*dt;win.dmg=Math.min(.95,(win.dmg||0)+rate*dt*.12);if(Math.random()<.6)spark(pt,2,1);if(vis)relI=Math.max(relI,Math.min(1,Math.abs(diff)/12));
+    if(true){const lo=diff>=0?B:A,win=diff>0?A:B;const key=A.id<B.id?A.id+'_'+B.id:B.id+'_'+A.id;if(!RELO[key]){RELO[key]={f:Math.random()<.35?99:rnd(.6,2.4),t:time};}RELO[key].t=time;const rate=(1.1+Math.abs(diff)*.18)*RELO[key].f;lo.dmg=(lo.dmg||0)+rate*dt;win.dmg=Math.min(.95,(win.dmg||0)+rate*dt*.12);if(Math.random()<.6)spark(pt,2,1);if(vis)relI=Math.max(relI,Math.min(1,Math.abs(diff)/12));
       if(!vis&&!A.relT&&!B.relT){A.relT=B.relT=2;label('relo!',pt,12,'#fff');}
       if(lo.dmg>1){cutKite(lo,win,pt);return;}}}
   const rl=$('relo');if(tg){}else if(pc&&G.state==='play'){rl.classList.remove('hidden');const me=P.kite;$('rbMe').style.width=Math.max(0,100-me.dmg*100)+'%';$('rbOp').style.width=Math.max(0,100-pc.opp.dmg*100)+'%';$('reloOpp').textContent=(pc.opp.owner.name||'DELE').toUpperCase();$('reloT').textContent=me.dmg<pc.opp.dmg?'RELO! SUA LINHA TÁ CORTANDO!':'RELO! SUA LINHA TÁ BAMBA, PUXA!';}else rl.classList.add('hidden');
