@@ -103,7 +103,7 @@ h1{margin:0;font-size:clamp(24px,8vh,58px);font-weight:900;line-height:1;color:#
   <div class="stats" id="stats"></div>
   <button class="btn" id="play">BOTAR PIPA NO ALTO ▶</button>
   <div class="help">A pipa <b>sempre anda de frente</b>: o bico segue o caminho do seu dedo e ela vai pra onde o bico aponta • <b>toque / PUXAR</b> = vai reto pro bico • <b>Solta o dedo</b> dá linha • <b>✋ PUXAR</b> puxa a linha • <b>Toques</b> tenteia • <b>Risca ↓</b> desbica • <b>Gira o dedo</b> corrupio • <b>Joystick</b> anda • Cruzou? corta quem tá <b>esticado e mais rápido</b>, a linha <b>bamba</b> perde • Encoste na <b>rabiola</b> da voada pra aparar e <b>puxe</b> pra trazer • Cuidado: pipa baixa <b>agarra</b> em casa e árvore (no morro não, ele é longe)</div>
-  <div style="font-size:10px;opacity:.6;margin-top:6px">Foto da Rocinha: Chensiyuan, <a href="https://commons.wikimedia.org/wiki/File:1_rocinha_panorama_2014.jpg" target="_blank" style="color:inherit">CC BY-SA 4.0</a> • texturas: Poly Haven (CC0)</div>
+  <div style="font-size:10px;opacity:.6;margin-top:6px">Fotos (Wikimedia Commons): Rocinha — Chensiyuan, CC BY-SA 4.0 • Praia do Leme — Rodrigo Soldon, CC BY 2.0 • Complexo do Alemão — Mariordo, CC BY-SA 3.0 • texturas: Poly Haven (CC0)</div>
 </div>
 
 <div id="lost" class="ov hidden">
@@ -310,7 +310,7 @@ const hills=new T.Group();scene.add(hills);let HS=1;const hillW=(x,z)=>hillH(x/H
 const beach=new T.Group();scene.add(beach);beach.visible=false;
 const sandTex=ctex(1024,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#6f634f');g.addColorStop(.05,'#a8977a');g.addColorStop(.11,'#dccdae');g.addColorStop(1,'#ebdfc5');x.fillStyle=g;x.fillRect(0,0,w,h);
   noise(x,w,h,40000,['rgba(120,100,70,.22)','rgba(255,255,245,.35)','rgba(90,75,50,.18)'],1,2);for(let i=0;i<700;i++){x.fillStyle='rgba(110,90,60,.16)';x.beginPath();x.ellipse(Math.random()*w,h*.14+Math.random()*h*.86,rnd(2,5),rnd(1,3),rnd(0,3),0,TAU);x.fill();}});
-const sand=shadowed(new T.Mesh(new T.PlaneGeometry(240,110),M({map:sandTex,roughness:1})),false,true);sand.rotation.x=-PI/2;sand.position.set(0,.22,15);beach.add(sand);
+const sand=shadowed(new T.Mesh(new T.PlaneGeometry(240,110),M({map:sandTex,roughness:1,color:'#d6c7a6'})),false,true);sand.rotation.x=-PI/2;sand.position.set(0,.22,15);beach.add(sand);
 const foam=new T.Mesh(new T.PlaneGeometry(240,1.4),new T.MeshBasicMaterial({color:'#dfe8ee',transparent:true,opacity:.45}));foam.rotation.x=-PI/2;foam.position.set(0,.2,-40.4);beach.add(foam);
 const seaMat=new T.MeshStandardMaterial({color:'#0a1626',roughness:.25,metalness:.35});const sea=new T.Mesh(new T.PlaneGeometry(4000,4000),seaMat);sea.rotation.x=-PI/2;sea.position.y=.12;sea.receiveShadow=true;beach.add(sea);
 const yel=M({color:'#f2c218',roughness:.5});
@@ -353,7 +353,7 @@ const rocinha=new T.Group();rocinha.visible=false;scene.add(rocinha);const ROC_N
 {const TL=new T.TextureLoader();const tx=f=>{const t=TL.load('scn/'+f+'.jpg');t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t;};
  const R=320,H=Math.PI*R/3.09,eye=9+1.58;
  const pano=TL.load('scn/rocinha_pano.jpg');pano.encoding=T.sRGBEncoding;pano.wrapS=T.MirroredRepeatWrapping;pano.repeat.set(-2,1);pano.offset.set(1.5,0);pano.anisotropy=8;
- const cy=new T.Mesh(new T.CylinderGeometry(R,R,H,160,1,true),new T.MeshBasicMaterial({map:pano,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false}));cy.position.y=eye+.45*H-H/2;cy.renderOrder=-1;cy.frustumCulled=false;rocinha.add(cy);
+ const cy=new T.Mesh(new T.CylinderGeometry(R,R,H,160,1,true),new T.MeshBasicMaterial({map:pano,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false}));cy.position.y=eye+.45*H-H/2;cy.renderOrder=-1;cy.frustumCulled=false;rocinha.add(cy);window.__rocPano=cy;
  const tConc=tx('dirty_concrete'),tPl=tx('rough_plaster_brick'),tBr=tx('large_red_bricks'),tRoof=tx('clay_roof_tiles'),tZinc=tx('rusty_corrugated_iron');
  const M_=(map,col)=>new T.MeshStandardMaterial({map,color:col||'#fff',roughness:.95,metalness:0});
  const mConc=M_(tConc),mBr=M_(tBr),mRoof=M_(tRoof),mZinc=M_(tZinc,'#d8d0c4');const mWall=['#efe6d6','#e6cfa8','#d7c2a6','#c9d3d2','#e8c4b4','#cfd8bd','#f2e3c2'].map(c=>M_(tConc,c));
@@ -386,7 +386,18 @@ const rocinha=new T.Group();rocinha.visible=false;scene.add(rocinha);const ROC_N
  wire(V3(-3.8,10.5,3.8),V3(3.8,10.5,3.8),.15);
  const cloth=['#e53935','#fdd835','#1e88e5','#fff','#43a047'];for(let i=0;i<6;i++){const c=new T.Mesh(new T.PlaneGeometry(.38,.5),new T.MeshStandardMaterial({color:cloth[i%5],side:T.DoubleSide,roughness:1}));c.position.set(-3+i*1.15,10.15,3.8);rocinha.add(c);}
 }
-function setPlace(pl){const roc=pl==='rocinha';townOn=pl!=='praia'&&!roc;rocinha.visible=roc;ground.visible=!roc;SG.visible=!roc;const vil=pl==='barra';HS=1;hills.visible=townOn;moonPath.visible=!townOn;for(const o of town)o.visible=townOn&&!vil;for(const o of hills.userData.fav||[])o.visible=!vil;if(typeof village!=='undefined')village.visible=vil;beach.visible=!townOn&&!roc;if(roc){moonPath.visible=false;applyTime('dia');skyU.top.value.set('#3f72b6');skyU.hor.value.set('#4a7bbd');if(scene.fog){scene.fog.color.set('#9cbfe0');scene.fog.near=200;scene.fog.far=2500;}}else applyTime(CFG.time);}
+// ===== fotos reais de fundo para Praia e Campo =====
+// Praia: "Praia do Leme 6" — Rodrigo Soldon, CC BY 2.0. Campo: "Bondinho do Complexo do Alemão Panorama 06 2014" — Mariordo (Mario Roberto Durán Ortiz), CC BY-SA 3.0. Via Wikimedia Commons.
+const PANOS=[];
+function fadeTex(l=0,r=0){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#000');g.addColorStop(.1,'#fff');g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(0,0,256,256);if(l||r){x.globalCompositeOperation='multiply';const h=x.createLinearGradient(0,0,256,0);h.addColorStop(0,'#000');h.addColorStop(Math.max(.001,l),'#fff');h.addColorStop(1-Math.max(.001,r),'#fff');h.addColorStop(1,'#000');x.fillStyle=h;x.fillRect(0,0,256,256);}return new T.CanvasTexture(c);}
+function panoCyl(file,o){const t=new T.TextureLoader().load('scn/'+file);t.encoding=T.sRGBEncoding;t.anisotropy=8;t.wrapS=o.mirror?T.MirroredRepeatWrapping:T.RepeatWrapping;
+  if(o.mirror){t.repeat.set(-2,1);t.offset.set(o.off||1.5,0);}else{t.repeat.set(-1,1);t.offset.set(1,0);}
+  const m=new T.Mesh(new T.CylinderGeometry(o.R,o.R,o.H,160,1,true,o.t0||0,o.tl||TAU),new T.MeshBasicMaterial({map:t,alphaMap:fadeTex(o.fl||0,o.fr||0),transparent:true,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false}));
+  m.position.y=o.y;m.renderOrder=-1;m.frustumCulled=false;PANOS.push(m);return m;}
+const praiaPano=(()=>{const R=320,tl=3.49,H=tl*R/3.1,eye=1.58;return panoCyl('praia_pano.jpg',{R,H,y:eye+.675*H-H/2,t0:PI/2-tl/2,tl,fl:.3,fr:.04});})();beach.add(praiaPano);
+const campoPano=(()=>{const R=270,H=PI*R/5.83;const m=panoCyl('campo_pano.jpg',{R,H,y:H/2-3,mirror:true,off:1.5});return m;})();scene.add(campoPano);campoPano.visible=false;
+function panoTint(){if(window.__rocPano&&!PANOS.includes(window.__rocPano))PANOS.push(window.__rocPano);const k=CFG.time,c=k==='noite'?'#2a3350':k==='tarde'?'#d9a98a':'#ffffff';for(const m of PANOS)m.material.color.set(c);}
+function setPlace(pl){const roc=pl==='rocinha';townOn=pl!=='praia'&&!roc;rocinha.visible=roc;ground.visible=!roc;SG.visible=!roc;const vil=pl==='barra';HS=1;hills.visible=townOn&&pl!=='campo';campoPano.visible=pl==='campo';moonPath.visible=!townOn;for(const o of town)o.visible=townOn&&!vil;for(const o of hills.userData.fav||[])o.visible=!vil;if(typeof village!=='undefined')village.visible=vil;beach.visible=!townOn&&!roc;if(roc){moonPath.visible=false;applyTime('dia');skyU.top.value.set('#3f72b6');skyU.hor.value.set('#4a7bbd');if(scene.fog){scene.fog.color.set('#9cbfe0');scene.fog.near=200;scene.fog.far=2500;}}else applyTime(CFG.time);panoTint();}
 
 // ================= ribbon (linha / rabiola) =================
 class Bows{
@@ -472,8 +483,8 @@ function kiteTexture(k){const c=document.createElement('canvas');c.width=256;c.h
   if(k.type!=='raia'){x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=2;x.beginPath();x.moveTo(-.95*S,-.8*S);x.lineTo(0,-1.28*S);x.lineTo(.95*S,-.8*S);x.stroke();}
   const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
 const kiteGeo=(()=>{const g=new T.PlaneGeometry(2,2.5,12,4),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i);p.setZ(i,-.28*x*x);}g.computeVertexNormals();return g})();
-const SIZES={g:{base:1.45,gain:.72,resp:5,force:1.15},m:{base:1.0,gain:1,resp:8,force:1},p:{base:.72,gain:1.1,resp:10,force:.88}};
-const TAILS={g:{n:96,wob:.03,spin:.3,spd:.85},m:{n:76,wob:.3,spin:1,spd:1},p:{n:50,wob:.9,spin:1.6,spd:1.04}};
+const SIZES={g:{base:1.45,gain:1.1,resp:10,force:1.15},m:{base:1.0,gain:1.1,resp:10,force:1},p:{base:.72,gain:1.1,resp:10,force:.88}};
+const TAILS={g:{n:96,wob:.03,spin:.3,spd:1.04},m:{n:76,wob:.2,spin:.8,spd:1.04},p:{n:50,wob:.5,spin:1.05,spd:1.04}};
 const CABS={meio:{force:1.2,rate:21,rest:.72},ponta:{force:.85,rate:12,rest:.88}};
 let kidN=0;
 function makeKite(o){
@@ -506,7 +517,7 @@ function flyKite(k,dt,c){
   else if(c.pull){const rs=Math.min(1,dt*S.resp);k.dr+=(-24-k.dr)*Math.min(1,dt*6);{const cp=Math.max(.35,Math.cos(k.ph)),T3=.75*S.gain*TL.spd;k.dth+=((c.vth||0)*S.gain*TL.spd-Math.sin(k.psi)*T3/cp-k.dth)*rs;k.dph+=((c.vph||0)*S.gain*TL.spd+Math.cos(k.psi)*T3-k.dph)*rs;}}
   else if(c.held&&c.mom){}
   else if(c.held){const rs=Math.min(1,dt*S.resp);k.dth+=(c.vth*S.gain*TL.spd-k.dth)*rs;k.dph+=(c.vph*S.gain*TL.spd-k.dph)*rs;k.dr+=((c.reel||0)-k.dr)*Math.min(1,dt*6);}
-  else{const gr=k===P.kite&&P.give?CB.rate*3.2:CB.rate;k.dr+=(gr-k.dr)*Math.min(1,dt*(k===P.kite&&P.give?6:4));k.dth+=(wrapA(-k.th)*.35-k.dth)*Math.min(1,dt*1.5);k.dph+=((CB.rest-k.ph)*.5-k.dph)*Math.min(1,dt*1.5);}
+  else{const gr=k===P.kite&&P.give?CB.rate*3.2:CB.rate;k.dr+=(gr-k.dr)*Math.min(1,dt*(k===P.kite&&P.give?6:4));k.dth+=((c.mom?wrapA(-k.th)*.04:wrapA(-k.th)*.35)-k.dth)*Math.min(1,dt*1.5);k.dph+=((CB.rest-k.ph)*.5-k.dph)*Math.min(1,dt*1.5);}
   if(c.held&&c.mom&&!c.pull){k.spd=(k.spd||0)*Math.exp(-dt*4);const cp=Math.max(.35,Math.cos(k.ph));k.dth=-Math.sin(k.psi)*k.spd/cp;k.dph=Math.cos(k.psi)*k.spd-(Math.max(0,k.ph-.95)*.8);k.dr+=(1.6-k.dr)*Math.min(1,dt*2);}
   k.th+=k.dth*dt*.68;k.ph+=k.dph*dt*.68;k.r+=k.dr*dt;
   k.th=wrapA(k.th);
@@ -521,7 +532,7 @@ function flyKite(k,dt,c){
     let tgt=wob;if(spd>.06){const hx=-k.dth*Math.cos(k.ph);tgt=k.dph<-Math.abs(hx)*1.2?Math.atan2(hx,k.dph):clamp(Math.atan2(hx,Math.max(k.dph,Math.abs(hx)*.2)),-1.5,1.5);}
     k.psiV=(k.psiV||0)+((wrapA(tgt-k.psi))*(spd>.06?14:7)-(k.psiV||0)*3)*dt;k.psi=wrapA(k.psi+k.psiV*dt);}
   else if(k.spinV){k.psi+=k.spinV*dt;k.spinV*=Math.exp(-dt*1.5);if(Math.abs(k.spinV)<.5)k.spinV=0;}
-  else if(k.tail==='p'&&!c.held){k.psi+=2.6*dt;}
+  else if(k.tail==='p'&&!c.held){k.psi+=1.6*dt;}
   else{const hx=-k.dth*Math.cos(k.ph);let tgt=sp>.08?clamp(Math.atan2(hx,Math.max(k.dph,Math.abs(hx)*.35)),-1.3,1.3):0;tgt+=Math.sin(performance.now()/430+k.flut)*.5*TL.wob*(c.held?.4:1);k.psi+=wrapA(tgt-k.psi)*Math.min(1,dt*(c.held?7:2.5));}
   k.saw=(Math.abs(k.dr)*2.4+k.r*sp*.55+k.boost*14)*k.force;
   k.slack+=((c.pull?0:c.held?.12:1)-k.slack)*Math.min(1,dt*4);
@@ -543,7 +554,7 @@ function orientKite(k,look){const s=kScale(k);k.mesh.scale.set(s,s,s);k.mesh.pos
 function updTail(k,dt){
   const N=k.nodes.length;if(!N)return;const n=Math.max(2,Math.min(N,k.tailN||N));const s=kScale(k),seg=.3*s;
   const base=k.mesh.localToWorld(tmpB.set(0,-1.05,0)).clone();
-  const kd=new T.Vector3(0,-1,0).applyQuaternion(k.mesh.quaternion);const wd=new T.Vector3(Math.sin(performance.now()/2300+k.flut)*.1,-.2,-.5).normalize().multiplyScalar(.18).addScaledVector(kd,.82).normalize();
+  const kd=new T.Vector3(0,-1,0).applyQuaternion(k.mesh.quaternion);const wd=new T.Vector3(Math.sin(performance.now()/2300+k.flut)*.1,-.2,-.5).normalize().multiplyScalar(.14).addScaledVector(kd,.3).add(new T.Vector3(0,-.62,0)).normalize();
   if(!k.tailInit){for(let i=0;i<N;i++){k.nodes[i].p.copy(base).addScaledVector(wd,i*seg);}k.tailInit=true;}
   // rabiola sem peso: cada pedaço segue o anterior (o caminho da pipa) e vai se alinhando com o vento
   const Ld=k.pts&&k.pts.length?k.pts[0].clone().sub(k.pos).normalize():null;if(Ld)wd.addScaledVector(Ld,-.22).normalize();
@@ -809,6 +820,7 @@ function mergeInto(root,target){root.updateMatrixWorld(true);const B=new Map();
     const mesh=new T.Mesh(mg,m);mesh.castShadow=!m.transparent;mesh.receiveShadow=true;target.add(mesh);}}
 // ================= game state =================
 let CFG={diff:'m',model:'pipa',place:'praia',time:'noite',shirt:'#c62828',cap:'#151515',size:'m',tail:'m',cab:'meio'};try{Object.assign(CFG,JSON.parse(localStorage.getItem('pipa3d')||'{}'))}catch(e){}
+if(!['rocinha','campo','praia'].includes(CFG.place))CFG.place='rocinha';
 const DIFF={f:{pw:.65,aggr:.45,react:.4},m:{pw:1,aggr:1,react:1},d:{pw:1.45,aggr:1.7,react:2}};const DF=()=>DIFF[CFG.diff]||DIFF.m;
 const PLACES={praia:{pos:[0,0,25],bounds:[-100,100,-36,62]},campo:{pos:[0,0,4],bounds:[-34,34,-40,24]},rua:{pos:[-6,0,-33],bounds:[-110,110,-48,24]},laje:{pos:[-46,6.05,-12],bounds:[-49.8,-42.2,-15.8,-8.2]},barra:{pos:[8,0,24],bounds:[-60,60,-40,52]},rocinha:{pos:[0,9.22,1.5],bounds:[-3.4,3.4,-3.4,3.4]}};
 const G={state:'menu',score:0,ap:0,stash:5,best:0};
@@ -1050,7 +1062,7 @@ function updHud(){$('sc').textContent=G.score;$('ap').textContent=G.ap;$('pp').t
 const SHIRTS=[['#c62828','Vermelha'],['#1e4fa3','Azul'],['#1b1b1b','Preta'],['#efefef','Branca'],['#f2c218','Amarela'],['#2e7d32','Verde'],['#6d3b2a','Marrom']];
 const CAPS=[['none','Sem'],['#151515','Preto'],['#b71c1c','Vermelho'],['#1a3d8f','Azul'],['#eeeeee','Branco']];
 function buildOpts(){
-  const groups=[['place','Lugar',[['praia','Praia'],['campo','Campo'],['rua','Rua'],['laje','Laje'],['rocinha','Rocinha'],['barra','Barra Village']]],['time','Hora',[['dia','Dia'],['tarde','Pôr do sol'],['noite','Noite']]],['diff','Nível',[['f','Fácil'],['m','Médio'],['d','Difícil']]],['model','Modelo',[['pipa','Pipa'],['raia','Raia']]],['size','Tamanho',[['g','Grande'],['m','Média'],['p','Pequena']]],['tail','Rabiola',[['g','Grande'],['m','Média'],['p','Pequena']]],['cab','Cabresto',[['meio','No meio'],['ponta','Na ponta']]]];
+  const groups=[['place','Lugar',[['rocinha','Rocinha'],['campo','Campo'],['praia','Praia']]],['time','Hora',[['dia','Dia'],['tarde','Pôr do sol'],['noite','Noite']]],['diff','Nível',[['f','Fácil'],['m','Médio'],['d','Difícil']]],['model','Modelo',[['pipa','Pipa'],['raia','Raia']]],['size','Tamanho',[['g','Grande'],['m','Média'],['p','Pequena']]],['tail','Rabiola',[['g','Grande'],['m','Média'],['p','Pequena']]],['cab','Cabresto',[['meio','No meio'],['ponta','Na ponta']]]];
   const box=$('opts');box.innerHTML='';
   for(const[key,lab,vals]of groups){const g=document.createElement('div');g.className='grp';const sp=document.createElement('span');sp.textContent=lab;g.appendChild(sp);
     for(const[v,t]of vals){const b=document.createElement('button');if(v[0]==='#'||v==='none'){const sw=document.createElement('span');sw.style.cssText=`display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;border:2px solid rgba(255,255,255,.7);background:${v==='none'?'transparent':v}`;b.appendChild(sw);b.title=t;if(v==='none')b.appendChild(document.createTextNode(' sem'));}else b.textContent=t;if(CFG[key]===v)b.className='on';
@@ -1061,7 +1073,7 @@ function showStats(){const S=SIZES[CFG.size],TL=TAILS[CFG.tail],CB=CABS[CFG.cab]
   $('stats').innerHTML=`<span>Velocidade <i>${dots(S.gain*TL.spd/1.52)}</i></span><span>Estabilidade <i>${dots(1-TL.wob)}</i></span><span>Força <i>${dots((S.force*CB.force-.7)/.7)}</i></span><span>Dar linha <i>${dots(CB.rate/21)}</i></span>`;}
 function placePlayer(){const pl=PLACES[CFG.place];P.roof=null;P.climb=null;P.pos.set(...pl.pos);P.yaw=0;setPlace(CFG.place);setupRunners();}
 function startGame(){
-  applyTime(CFG.time);G.state='play';G.score=0;G.ap=0;G.stash=5;COMBO.n=0;comboDraw();for(const v of voadas)disposeKite(v);voadas=[];placePlayer();setupNPCs();newPlayerKite();updHud();show(null);
+  applyTime(CFG.time);panoTint();G.state='play';G.score=0;G.ap=0;G.stash=5;COMBO.n=0;comboDraw();for(const v of voadas)disposeKite(v);voadas=[];placePlayer();setupNPCs();newPlayerKite();updHud();show(null);
   tipShow('<b>Arraste</b> pra olhar em volta • <b>joystick</b> pra andar • escolha o lugar e aperte <b>SUBIR A PIPA</b>',7000);
 }
 function nextKite(){G.state='play';newPlayerKite();show(null);tipShow('Escolha o lugar e aperte <b>SUBIR A PIPA</b>',3000);}

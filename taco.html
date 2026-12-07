@@ -144,8 +144,8 @@ const {kites,tail,sun,dog,ctex,speck,mat,box,cyl}=buildWorld(scene);
 const M=m=>typeof m==='string'?mat(m):m;
 
 /* ---------- casinhas de giz e garrafas PET ---------- */
-const G=9.8,BR=.055,ZA=0,ZB=-20,TARGET=24,HIT_R=.17,RUN_V=4.4,FIELD_V=3.8;
-const NAT={timmy:1.85,granny:1.85,mousey:.8,vegas:1.3},CAP={mousey:3.6};const natOf=p=>NAT[p.c.name]||1.6;function runSpd(p){return natOf(p)*(CAP[p.c.name]||2.2)*1.12;}
+const G=9.8,BR=.055,ZA=0,ZB=-20,TARGET=24,HIT_R=.17,RUN_V=6,FIELD_V=5.2;
+const NAT={timmy:1.85,granny:1.85,mousey:.8,vegas:1.3},NATS={timmy:3.35,granny:3.8,mousey:1.6,vegas:3.7},CAPS={mousey:2.9};const natOf=p=>NAT[p.c.name]||1.6,natS=p=>NATS[p.c.name]||3.4;function runSpd(p){return Math.min(6.2,natS(p)*(CAPS[p.c.name]||1.75)*1.1);}
 const chalkM=new THREE.MeshBasicMaterial({color:0xf4f1ea,transparent:true,opacity:.85});
 function chalk(pts){for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);const gm=new THREE.PlaneGeometry(.06,l+.05);gm.rotateX(-Math.PI/2);const m=new THREE.Mesh(gm,chalkM);m.position.set((a[0]+b[0])/2,.006,(a[1]+b[1])/2);m.rotation.y=Math.atan2(dx,dz);scene.add(m);}}
 const shp=[[0,.15],[.75,-.55],[.75,-1.5],[-.75,-1.5],[-.75,-.55]];
@@ -365,10 +365,10 @@ function animP(p,dt){
     if(d>.001){p.g.position.x+=dx/d*s;p.g.position.z+=dz/d*s;}if(d>.12){p.face=Math.atan2(dx,dz);mv=true;}
     if(d-s<.03){if(p.path.length)p.path.shift();else p.goal=null;}}
   p.moving=mv;let df=p.face-p.g.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));p.g.rotation.y+=df*Math.min(1,dt*12);
-  if(mv&&p.shotT>0&&p.shotName!=='pitch'){p.shotT=0;p.shotName='';}
+  if(mv&&p.shotT>0){p.shotT=0;p.shotName='';}
   if(!(p.shotT>0&&(p.shotName==='hit'||p.shotName==='pitch')))p.c.root.rotation.y=0;
   if(p.shotT>0){p.shotT-=dt;p.c.root.rotation.y=(p.shotName==='hit'||p.shotName==='pitch')?Math.PI/2:0;if(p.shotT<=0){p.c.root.rotation.y=0;p.shotName='';}}
-  if(p.shotT<=0){if(mv)setAnim(p.c,p.speed>1.6?'run':'walk',p.speed>1.6?clamp(p.speed/(natOf(p)*1.12),.7,4):clamp(p.speed/(natOf(p)*.55),.7,2.2));else setAnim(p.c,p.sit?'sitcheer':'idle');}
+  if(p.shotT<=0){if(mv){if(p.speed>3.2)setAnim(p.c,'sprint',clamp(p.speed/(natS(p)*1.1),.7,3.2));else setAnim(p.c,p.speed>1.6?'run':'walk',p.speed>1.6?clamp(p.speed/(natOf(p)*1.12),.7,4):clamp(p.speed/(natOf(p)*.55),.7,2.2));}else setAnim(p.c,p.sit?'sitcheer':'idle');}
   if(p.swingT>0){p.swingT+=dt;if(p.swingT>.8)p.swingT=0;}
   p.c.mixer.update(dt);p.g.updateMatrixWorld(true);
   const bp=p.batPivot;
