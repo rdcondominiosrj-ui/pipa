@@ -144,7 +144,8 @@ const cv=$('c');
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:!/iPhone|iPod/.test(navigator.userAgent),powerPreference:'high-performance'});cv.addEventListener('webglcontextlost',e=>{e.preventDefault();const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:#000c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 18px system-ui;text-align:center;padding:20px';d.innerHTML='O celular ficou sem memória pro jogo.<br><button style="margin-top:16px;font:800 18px system-ui;padding:12px 22px;border-radius:12px;border:0;background:#ffd23f">Recarregar</button>';d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d);});
 renderer.setPixelRatio(Math.min(/iPhone|iPod/.test(navigator.userAgent)?1.5:2,window.devicePixelRatio||1));
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const LITE=/iPhone|iPod|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(navigator.deviceMemory&&navigator.deviceMemory<=3);window.LITE=LITE;
+renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=T.PCFSoftShadowMap;if(LITE)renderer.setPixelRatio(1);
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(55,1,0.04,3000);camera.rotation.order='YXZ';scene.add(camera);
 let W=1,H=1;
@@ -583,7 +584,7 @@ function updTail(k,dt){
   for(let i=0;i<N;i++){const ii=Math.min(i,n-1),p=k.nodes[ii].p,q=k.nodes[Math.min(n-1,ii+1)].p,o=k.nodes[Math.max(0,ii-1)].p;dir.subVectors(q,o).normalize();tc.subVectors(cp,p);sd.crossVectors(dir,tc).normalize();
     const f=ii/n,w=Math.sin(t*1.1-ii*.085+k.flut)*(1.6*f*f)*s+Math.sin(t*4.2-ii*.34+k.flut)*(.05+.4*f)*s+Math.sin(t*8.3-ii*.8+k.flut*2)*(.02+.12*f)*s,wy=Math.cos(t*3.3-ii*.29+k.flut)*(.03+.3*f)*s;out.push({p:p.clone().addScaledVector(sd,w).add(tc.set(0,wy,0))});}
   k.tailPts=out;
-  k.tailR.update(out.map(x=>x.p),(i,p,d)=>Math.max(d*.0008,.007*s));k.bows.update(out.slice(0,n),s,k.flut);k.bows.mesh.visible=k.tailR.mesh.visible;
+  k.tailR.update(out.map(x=>x.p),(i,p,d)=>Math.max(d*.0008,.007*s));if(n>=8){k.bows.update(out.slice(0,n),s,k.flut);k.bows.mesh.visible=k.tailR.mesh.visible;}else k.bows.mesh.visible=false;
 }
 
 // ================= people / dogs / hands / lata =================
@@ -612,7 +613,7 @@ const _hq=new T.Quaternion(),_hq2=new T.Quaternion(),_hX=new T.Vector3(1,0,0),_h
 const CHM={},CH_SCALE={timmy:1,mousey:1.05,vegas:.88,granny:.85},CH_KEYS=['timmy','granny','mousey','vegas'];let CHM_OK=false,CHI=0;const CHQ=[];
 function myCharKey(){let ck='';try{ck=(location.hash||'').slice(1);if(!CH_SCALE[ck])ck=localStorage.getItem('brincChar')||'';}catch(e){}return CH_SCALE[ck]?ck:'timmy';}
 (async()=>{try{if(!T.GLTFLoader||!T.SkeletonUtils)throw 0;const L=new T.GLTFLoader();const b64=s=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer;};
-  await Promise.all(CH_KEYS.map(async n=>{const j=await(await fetch('models/'+n+'.json')).json();const g=await new Promise((a,b)=>L.parse(b64(j.glb),'',a,b));g.scene.scale.setScalar(CH_SCALE[n]);g.scene.traverse(x=>{if(x.isMesh){x.castShadow=true;x.frustumCulled=false;const mm=Array.isArray(x.material)?x.material:[x.material];for(const q of mm)if(q.map)q.map.encoding=T.sRGBEncoding;}});CHM[n]=g.scene;}));CHM_OK=true;}
+  await Promise.all(CH_KEYS.map(async n=>{const j=await(await fetch('models/'+n+'.json')).json();const g=await new Promise((a,b)=>L.parse(b64(j.glb),'',a,b));g.scene.scale.setScalar(CH_SCALE[n]);g.scene.traverse(x=>{if(x.isMesh){x.castShadow=true;x.frustumCulled=false;const mm=Array.isArray(x.material)?x.material:[x.material];for(const q of mm){if(q.map)q.map.encoding=T.sRGBEncoding;if(LITE){for(const key of['normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){if(q[key]){q[key].dispose();q[key]=null;}}if(q.map&&q.map.image&&q.map.image.width>512){const im=q.map.image,c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(im,0,0,512,512);q.map.image=c;q.map.needsUpdate=true;}q.needsUpdate=true;}}}});CHM[n]=g.scene;}));CHM_OK=true;}
   catch(e){console.warn('personagens',e);CHM_OK='fail';}CHQ.splice(0).forEach(f=>f());})();
 const chBone=(m,n)=>{let b=null;m.traverse(x=>{if(!b&&x.isBone&&x.name.replace(/^mixamorig\d*:?/,'')===n)b=x;});return b;};
 function humanize(B,o){if(CHM_OK===false){CHQ.push(()=>humanize(B,o));return;}
@@ -648,7 +649,7 @@ function updHumans(dt,time){for(let i=HUMS.length-1;i>=0;i--){const H=HUMS[i];if
   hSet(H.Spine,_hR.setFromAxisAngle(_hX,run?-.12:Math.sin(time*1.3+H.ph)*.02));
   hSet(H.Head,_hR.setFromAxisAngle(_hX,run?0:.32+Math.sin(time*.9+H.ph)*.05));}}
 
-loadHuman('https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/readyplayer.me.glb');
+const RPM_URL='https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/readyplayer.me.glb';CHQ.push(()=>{if(CHM_OK!==true)loadHuman(RPM_URL);});
 
 const DOGC=['#c98a4b','#d39a58','#b97a3e','#c58447'];
 function makeDog(){
@@ -853,7 +854,7 @@ function npcSpawnKite(n,inAir){
 // moleques que correm atrás da pipa voada
 let runners=[];const RNAMES=['Pedrinho','Kaká','Neném','Tiaguinho','Dudu'];
 function setupRunners(){for(const r of runners){scene.remove(r.body.g);r.tag.remove();}runners=[];if(CFG.place==='rocinha')return;const b=PLACES[CFG.place].bounds;
-  for(let i=0;i<3;i++){const home=V3(clamp(P.pos.x+rnd(-18,18),b[0],b[1]),0,clamp(P.pos.z+rnd(-12,8),b[2],b[3]));const body=makePerson(['#f4511e','#ffffff','#1565c0','#2e7d32'][i%4],SKINS[(i+2)%SKINS.length]);body.g.scale.setScalar(.85);body.g.children.forEach(c=>{if(c.geometry&&c.geometry.type==='CylinderGeometry'&&c.position.y<.2)c.visible=false;});
+  for(let i=0;i<(window.LITE?1:3);i++){const home=V3(clamp(P.pos.x+rnd(-18,18),b[0],b[1]),0,clamp(P.pos.z+rnd(-12,8),b[2],b[3]));const body=makePerson(['#f4511e','#ffffff','#1565c0','#2e7d32'][i%4],SKINS[(i+2)%SKINS.length]);body.g.scale.setScalar(.85);body.g.children.forEach(c=>{if(c.geometry&&c.geometry.type==='CylinderGeometry'&&c.position.y<.2)c.visible=false;});
     body.g.position.copy(home);const tag=document.createElement('div');tag.className='tag';tag.textContent=RNAMES[i];document.body.appendChild(tag);runners.push({body,home,pos:home.clone(),yaw:0,ph:rnd(0,9),tgt:null,carry:0,name:RNAMES[i],tag,spd:{f:4,m:5.2,d:6.3}[CFG.diff]||5});}}
 function updRunners(dt){if(G.state!=='play'&&G.state!=='lost')return;const taken=new Set();
   for(const r of runners){if(r.tgt&&(!voadas.includes(r.tgt)||r.tgt.state==='presa'||r.tgt.stuck))r.tgt=null;if(r.tgt)taken.add(r.tgt);}
@@ -1297,7 +1298,7 @@ function updBirds(dt){const t=TIMES[CFG.time];const day=t&&!t.night;
     if(!day){m.visible=false;}}
   if(!day&&BIRDS.length){for(const b of BIRDS)scene.remove(b.m);BIRDS.length=0;}}
 
-function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.state==='replay'){updReplay(dt);renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(G.slow>0){G.slow-=dt;dt*=.3;}update(dt);if(G.shake>0){G.shake-=dt*2;camera.rotation.x+=(Math.random()-.5)*.02*G.shake;camera.rotation.y+=(Math.random()-.5)*.02*G.shake;}renderer.render(scene,camera);requestAnimationFrame(frame);}
+function frame(t){frameN++;let dt=Math.min(.033,(t-last)/1000);last=t;if(G.state==='replay'){try{updReplay(dt);}catch(err){G.state='play';}renderer.render(scene,camera);requestAnimationFrame(frame);return;}if(G.slow>0){G.slow-=dt;dt*=.3;}try{update(dt);}catch(err){if(!window.__errN)console.error(err);window.__errN=(window.__errN||0)+1;}if(G.shake>0){G.shake-=dt*2;camera.rotation.x+=(Math.random()-.5)*.02*G.shake;camera.rotation.y+=(Math.random()-.5)*.02*G.shake;}renderer.render(scene,camera);requestAnimationFrame(frame);}
 // boot
 try{G.best=+localStorage.getItem('pipa3dBest')||0}catch(e){}
 applyTime(CFG.time);placePlayer();setupNPCs();setupDogs();buildOpts();applyLook();show('menu');

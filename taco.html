@@ -473,7 +473,7 @@ place(P1,standA,Math.PI);place(P2,standB,0);place(C1,new V3(0,0,ZB-3.2),0);place
 P1.mode='bat';P2.mode='guard';P1.bat.visible=P2.bat.visible=true;C1.mode='hold';ball.holder=C1;refreshTags();P1.tag.visible=P2.tag.visible=false;
 
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;tick(dt);if(window.__cam)window.__cam(camera);renderer.render(scene,camera);}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;try{tick(dt);}catch(err){if(!window.__errN)console.error(err);window.__errN=(window.__errN||0)+1;}if(window.__cam)window.__cam(camera);renderer.render(scene,camera);}
 requestAnimationFrame(loop);
 window.__T={tap:()=>tapSwing(),tt:()=>ttHit(),ball:()=>ball,A:()=>A(),D:()=>D(),startLeg,hitBall,start,setView:v=>{view=v;},cam:()=>camera,get state(){return state;},set camMode(v){camMode=v;}};
 </script>
