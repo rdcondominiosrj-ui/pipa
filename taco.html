@@ -365,7 +365,8 @@ function animP(p,dt){
     if(d>.001){p.g.position.x+=dx/d*s;p.g.position.z+=dz/d*s;}if(d>.12){p.face=Math.atan2(dx,dz);mv=true;}
     if(d-s<.03){if(p.path.length)p.path.shift();else p.goal=null;}}
   p.moving=mv;let df=p.face-p.g.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));p.g.rotation.y+=df*Math.min(1,dt*12);
-  if(mv&&p.shotT>0&&p.shotName!=='pitch')p.shotT=0;
+  if(mv&&p.shotT>0&&p.shotName!=='pitch'){p.shotT=0;p.shotName='';}
+  if(!(p.shotT>0&&(p.shotName==='hit'||p.shotName==='pitch')))p.c.root.rotation.y=0;
   if(p.shotT>0){p.shotT-=dt;p.c.root.rotation.y=(p.shotName==='hit'||p.shotName==='pitch')?Math.PI/2:0;if(p.shotT<=0){p.c.root.rotation.y=0;p.shotName='';}}
   if(p.shotT<=0){if(mv)setAnim(p.c,p.speed>1.6?'run':'walk',p.speed>1.6?clamp(p.speed/(natOf(p)*1.12),.7,4):clamp(p.speed/(natOf(p)*.55),.7,2.2));else setAnim(p.c,p.sit?'sitcheer':'idle');}
   if(p.swingT>0){p.swingT+=dt;if(p.swingT>.8)p.swingT=0;}
